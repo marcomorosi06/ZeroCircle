@@ -1,3 +1,124 @@
 {
-  "packs": []
+  "packs": [
+    {
+      "language": "af",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-af.zip",
+      "bytes": 159195176,
+      "sha256": "892fa9d02df2cb1dc9e716c88b2247b8d4b8e11ae253b46a6b7bb8d10087b558"
+    },
+    {
+      "language": "ar",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-ar.zip",
+      "bytes": 152674870,
+      "sha256": "1572ba76dca7ba05f1e659cc6a6eb235c9124e0327250aa26bf824b07c5f42ce"
+    },
+    {
+      "language": "cs",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-cs.zip",
+      "bytes": 154004570,
+      "sha256": "14f240d87d7f3bcc0f3dd152dcbe23dfaf52b8717239f825d63a2d28060029c1"
+    },
+    {
+      "language": "da",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-da.zip",
+      "bytes": 150820019,
+      "sha256": "2f6ad84b6bd841258b83d31e611d1f82e91542da5830bbc66a5a659799bffa96"
+    },
+    {
+      "language": "de",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-de.zip",
+      "bytes": 145961586,
+      "sha256": "e7022980992fe0470583b3dcf7c96a1225af3c7959486fe81484fc1dd5c228a9"
+    },
+    {
+      "language": "es",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-es.zip",
+      "bytes": 153457901,
+      "sha256": "86321d4e272fa9da5b7fcae81e4ecd73be0e6bf3c3a9e34ffc76a7933105e78b"
+    },
+    {
+      "language": "fi",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-fi.zip",
+      "bytes": 153948743,
+      "sha256": "1625e7bc3f789bde682b416fce5ed7b913d8cfa03e78e0b809352cfa81f29650"
+    },
+    {
+      "language": "fr",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-fr.zip",
+      "bytes": 140485219,
+      "sha256": "89ccbf3ec2480a727bde246ab8fcaeb0404564364140809ac0cfbd003d4ad864"
+    },
+    {
+      "language": "hi",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-hi.zip",
+      "bytes": 158942797,
+      "sha256": "023b004eed4d8e5203391862a2bbd084afc0050a8c4992822909815f6ec95997"
+    },
+    {
+      "language": "hu",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-hu.zip",
+      "bytes": 157741151,
+      "sha256": "08444ecdfeb52c6a52f7cc467142f33549168ee88eb8878811cb366d7d9e5bf4"
+    },
+    {
+      "language": "id",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-id.zip",
+      "bytes": 152054311,
+      "sha256": "37740dcdfdb082413c0567110655bc1f4e6a64c15ecc6823a87f389c37f56e19"
+    },
+    {
+      "language": "it",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-it.zip",
+      "bytes": 150498833,
+      "sha256": "52d4607c5f0e0afafc28ee7dd89df036f67bd0a04472f676e65f2ef3ede3cb28"
+    },
+    {
+      "language": "nl",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-nl.zip",
+      "bytes": 151727398,
+      "sha256": "d7787f6ec583928d01da7046cda1d28cd74f46f0efef71046920f9919eba3a3b"
+    },
+    {
+      "language": "ru",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-ru.zip",
+      "bytes": 154434531,
+      "sha256": "e1579e861f88807338a01bb9fd2b87b812cea34efc223ceb918b5e2b49bc94ba"
+    },
+    {
+      "language": "sv",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-sv.zip",
+      "bytes": 151614902,
+      "sha256": "e7da64a415d268d079985bef8b9f5955e5edc01f2adfed7099a49bbc99acf362"
+    },
+    {
+      "language": "uk",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-uk.zip",
+      "bytes": 149015203,
+      "sha256": "484b8326c5d2e166c4afc64e7dd0ef82edb686388d84aa8a6eeabaf2a444db69"
+    },
+    {
+      "language": "vi",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-vi.zip",
+      "bytes": 141264623,
+      "sha256": "04d2ba8278017474ea00937d7820fcb9b2f61544127341a92c575451e9976156"
+    },
+    {
+      "language": "zh",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-zh.zip",
+      "bytes": 161476729,
+      "sha256": "cb924dc8d8c40b58e1f63786c4873f3909784c29959afe42a29cca46ad2974f1"
+    },
+    {
+      "language": "ja",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-ja.zip",
+      "bytes": 131383198,
+      "sha256": "2e266d6b04c96fa09e6b675cf243612a3861adffc92a9442647748b147302c85"
+    },
+    {
+      "language": "mul",
+      "url": "https://github.com/marcomorosi06/ZeroCircle/releases/download/languages-1/zerocircle-mul.zip",
+      "bytes": 143272363,
+      "sha256": "c3d5a29f4031d2f93c47862229aa52f065d89a4c9884ac126815855033d9f56a"
+    }
+  ]
 }

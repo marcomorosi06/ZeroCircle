@@ -38,7 +38,8 @@ class MarianTokenizer(
      * the language each names (as a two-letter code where there is one).
      */
     val targetTokens: Map<String, String> = vocab.keys.mapNotNull { token ->
-        TARGET_TOKEN.matchEntire(token)?.let { Languages.normalize(it.groupValues[1]) to token }
+        // A regular expression is slow on Android, and there are 80 thousand tokens.
+        if (!token.startsWith(">>")) null else TARGET_TOKEN.matchEntire(token)?.let { Languages.normalize(it.groupValues[1]) to token }
     }.toMap()
 
     /**
@@ -63,7 +64,7 @@ class MarianTokenizer(
         for (id in ids) {
             if (id == config.eosId || id == config.padId || id == unknownId) continue
             val piece = pieces.getOrNull(id) ?: continue
-            if (TARGET_TOKEN.matches(piece) || (piece.startsWith("<") && piece.endsWith(">"))) continue
+            if ((piece.startsWith(">>") && TARGET_TOKEN.matches(piece)) || (piece.startsWith("<") && piece.endsWith(">"))) continue
             text.append(piece)
         }
         return text.toString().replace(SentencePieceModel.SPACE, " ").replace(Regex(" +"), " ").trim()
@@ -76,32 +77,22 @@ class MarianTokenizer(
 
 /**
  * The model's words one at a time, each the likeliest (greedy search): [next]
- * gives, for the ids written so far (the decoder's start first), the scores
- * of every id for the next one. Ends at the end-of-sentence id, after
- * [maxNew] ids, or when the same id comes [MAX_REPEAT] times in a row (a
- * model stuck on a word). The ids written, without the start.
+ * gives, for the ids written so far (the decoder's start first), the best id
+ * for the next one. Ends at the end-of-sentence id, after [maxNew] ids, or
+ * when the same id comes [MAX_REPEAT] times in a row (a model stuck on a
+ * word). The ids written, without the start.
  */
 object GreedyDecoder {
 
     const val MAX_REPEAT = 4
 
-    fun decode(config: MarianConfig, maxNew: Int, next: (IntArray) -> FloatArray): IntArray {
+    fun decode(config: MarianConfig, maxNew: Int, next: (IntArray) -> Int): IntArray {
         val out = ArrayList<Int>()
         out += config.decoderStartId
         var run = 0
         repeat(maxNew) {
-            val scores = next(out.toIntArray())
-            var best = -1
-            var bestScore = Float.NEGATIVE_INFINITY
-            for (i in scores.indices) {
-                if (i == config.padId) continue
-                val s = scores[i]
-                if (s > bestScore) {
-                    bestScore = s
-                    best = i
-                }
-            }
-            if (best < 0 || best == config.eosId) return out.drop(1).toIntArray()
+            val best = next(out.toIntArray())
+            if (best == config.eosId) return out.drop(1).toIntArray()
             run = if (best == out.last()) run + 1 else 1
             if (run >= MAX_REPEAT) return out.drop(1).toIntArray()
             out += best

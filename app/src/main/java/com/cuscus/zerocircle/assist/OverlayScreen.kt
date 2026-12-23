@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
@@ -44,10 +45,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -64,11 +67,18 @@ import androidx.compose.ui.unit.dp
 import com.cuscus.zerocircle.R
 import com.cuscus.zerocircle.haptics.GrainPacer
 import com.cuscus.zerocircle.haptics.rememberHaptics
+import com.cuscus.zerocircle.translate.Direction
+import com.cuscus.zerocircle.translate.TranslateProblem
+import com.cuscus.zerocircle.translate.drawTranslation
 import com.cuscus.zerocircle.assist.Box as ScreenBox
 
 private const val SCRIM_ALPHA = 0.45f
+private const val READING_SCRIM_ALPHA = 0.08f
 private const val HIGHLIGHT_ALPHA = 0.25f
 private val ENTRY_OFFSET = 48.dp
+
+/** Problems that another language solves. */
+private val ADDABLE = listOf(TranslateProblem.NO_LANGUAGES, TranslateProblem.NO_ROUTE)
 
 /** A tap this close to a word still selects it. */
 private val TAP_REACH = 12.dp
@@ -90,6 +100,9 @@ internal fun OverlayScreen(
     onCopyDetails: () -> Unit,
     onShare: (String) -> Unit,
     onSave: (ScreenBox) -> Unit,
+    onTranslate: (Direction?) -> Unit,
+    onShowOriginal: () -> Unit,
+    onAddLanguage: () -> Unit,
     onClose: () -> Unit
 ) {
     val view = LocalView.current
@@ -178,6 +191,13 @@ internal fun OverlayScreen(
     val areaBottom = region?.bottom ?: lines.maxOfOrNull { it.bottom }
     val controlsOnTop = areaTop != null && areaBottom != null &&
         areaTop - origin.y > viewSize.height - (areaBottom - origin.y)
+    // A translation is there to be read, so it stays almost as bright as the screen.
+    val scrim by animateFloatAsState(
+        targetValue = if (screen.translation.isShown && !screen.hasSelection) READING_SCRIM_ALPHA
+        else SCRIM_ALPHA,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "scrim"
+    )
     // They fade while the finger works, so they never cover what is being adjusted.
     val controlsAlpha by animateFloatAsState(
         targetValue = if (isDragging) 0f else 1f,
@@ -201,6 +221,13 @@ internal fun OverlayScreen(
                 val factor = screenWidth / image.width
                 translate(-origin.x, -origin.y) {
                     scale(factor, pivot = Offset.Zero) { drawImage(image) }
+                }
+            }
+        }
+        if (screen.translation.isShown) {
+            Canvas(Modifier.fillMaxSize()) {
+                translate(-origin.x, -origin.y) {
+                    drawIntoCanvas { it.nativeCanvas.drawTranslation(screen.translation.texts) }
                 }
             }
         }
@@ -312,7 +339,7 @@ internal fun OverlayScreen(
                 lines = lines.map { it.movedBy(-origin.x, -origin.y) },
                 isText = selection != null,
                 closing = closing.value.coerceIn(0f, 1f),
-                scrimAlpha = SCRIM_ALPHA * entry.value.coerceIn(0f, 1f),
+                scrimAlpha = scrim * entry.value.coerceIn(0f, 1f),
                 ink = ink
             )
         }
@@ -332,7 +359,11 @@ internal fun OverlayScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val selected = joinWords(words)
-            ResultPanel(message(screen, selected))
+            ResultPanel(message(screen, selected)) {
+                if (screen.translation.isShown && !screen.hasSelection) {
+                    LanguagePicker(screen.translation, onChoose = onTranslate)
+                }
+            }
             Controls(
                 hasText = selected.isNotEmpty(),
                 canSave = region != null && screen.image != null,
@@ -343,6 +374,17 @@ internal fun OverlayScreen(
                 },
                 canCopyDetails = !screen.hasSelection && screen.isWithoutText,
                 onCopyDetails = onCopyDetails,
+                canAddLanguage = !screen.hasSelection && screen.translation.problem in ADDABLE,
+                isTranslated = screen.translation.isShown,
+                onTranslate = {
+                    if (screen.translation.isShown) {
+                        onShowOriginal()
+                    } else {
+                        haptics.pick()
+                        onTranslate(null)
+                    }
+                },
+                onAddLanguage = onAddLanguage,
                 onCopy = { onCopy(selected) },
                 onShare = { onShare(selected) },
                 onSave = {
@@ -361,6 +403,10 @@ private fun Controls(
     canSave: Boolean,
     canSelectAll: Boolean,
     canCopyDetails: Boolean,
+    canAddLanguage: Boolean,
+    isTranslated: Boolean,
+    onTranslate: () -> Unit,
+    onAddLanguage: () -> Unit,
     onSelectAll: () -> Unit,
     onCopyDetails: () -> Unit,
     onCopy: () -> Unit,
@@ -378,17 +424,40 @@ private fun Controls(
                 contentDescription = stringResource(R.string.overlay_close)
             )
         }
+        TranslateButton(isTranslated, onTranslate)
         if (canSelectAll) ToolbarTextButton(R.string.overlay_select_all, onSelectAll)
         if (canCopyDetails) ToolbarTextButton(R.string.overlay_copy_details, onCopyDetails)
         // Only one action is emphasized: copying text, or saving when there is none.
         if (canSave && hasText) ToolbarTextButton(R.string.overlay_save, onSave)
         if (hasText) {
-            ToolbarTextButton(R.string.overlay_share, onShare)
+            IconButton(onClick = onShare) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_share),
+                    contentDescription = stringResource(R.string.overlay_share)
+                )
+            }
             ToolbarMainButton(R.string.overlay_copy, onCopy)
         } else if (canSave) {
             ToolbarMainButton(R.string.overlay_save, onSave)
+        } else if (canAddLanguage) {
+            ToolbarMainButton(R.string.overlay_add_language, onAddLanguage)
         }
     }
+}
+
+/** Always there. The filled shape and its description say that the translation is on. */
+@Composable
+private fun TranslateButton(isTranslated: Boolean, onClick: () -> Unit) {
+    val icon = @Composable {
+        Icon(
+            painter = painterResource(R.drawable.ic_translate),
+            contentDescription = stringResource(
+                if (isTranslated) R.string.overlay_show_original else R.string.overlay_translate
+            )
+        )
+    }
+    if (isTranslated) FilledIconButton(onClick = onClick, content = icon)
+    else IconButton(onClick = onClick, content = icon)
 }
 
 @Composable
@@ -410,7 +479,7 @@ private fun ToolbarTextButton(text: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ResultPanel(message: String) {
+private fun ResultPanel(message: String, content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -418,14 +487,20 @@ private fun ResultPanel(message: String) {
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier
-                .heightIn(max = 200.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp)
-        )
+        Column(
+            modifier = Modifier.padding(vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier
+                    .heightIn(max = 200.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
+            )
+            content()
+        }
     }
 }
 
@@ -433,6 +508,7 @@ private fun ResultPanel(message: String) {
 private fun message(screen: CapturedScreen, selected: String): String = when {
     selected.isNotEmpty() -> selected
     screen.pendingTap != null -> stringResource(R.string.overlay_reading)
+    screen.region == null && screen.translation.isShown -> translationMessage(screen.translation)
     // Shown at once: a silent failure looks like a screen without text.
     screen.readError != null -> stringResource(R.string.overlay_read_failed, screen.readError.orEmpty())
     screen.imageBlocked -> stringResource(R.string.overlay_image_blocked)
@@ -440,6 +516,22 @@ private fun message(screen: CapturedScreen, selected: String): String = when {
     screen.region != null -> stringResource(R.string.overlay_no_text)
     screen.isWithoutText -> stringResource(R.string.overlay_no_words)
     else -> stringResource(R.string.overlay_hint)
+}
+
+@Composable
+private fun translationMessage(state: TranslationState): String = when (state.problem) {
+    TranslateProblem.NO_LANGUAGES -> stringResource(R.string.overlay_no_languages)
+    TranslateProblem.NO_ROUTE -> stringResource(R.string.overlay_no_route)
+    TranslateProblem.NOT_WORKING ->
+        stringResource(R.string.overlay_translate_failed, state.problemCode)
+
+    null -> stringResource(
+        when {
+            state.isWorking -> R.string.overlay_translating
+            state.texts.isEmpty() -> R.string.overlay_nothing_translated
+            else -> R.string.overlay_translated
+        }
+    )
 }
 
 private fun DrawScope.drawSelection(

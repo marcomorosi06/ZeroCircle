@@ -5,10 +5,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Build
 import android.os.Bundle
 import android.service.voice.VoiceInteractionSession
 import android.view.View
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -28,6 +30,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.cuscus.zerocircle.MainActivity
 import com.cuscus.zerocircle.R
 import com.cuscus.zerocircle.data.AppPrefs
 import com.cuscus.zerocircle.data.ScreenAccess
@@ -35,9 +38,21 @@ import com.cuscus.zerocircle.data.ScreenshotStore
 import com.cuscus.zerocircle.haptics.Haptics
 import com.cuscus.zerocircle.ocr.OcrClient
 import com.cuscus.zerocircle.ocr.OcrResult
+import com.cuscus.zerocircle.translate.BitmapPixels
+import com.cuscus.zerocircle.translate.Direction
+import com.cuscus.zerocircle.translate.ModelStore
+import com.cuscus.zerocircle.translate.PaintedText
+import com.cuscus.zerocircle.translate.PlainPixels
+import com.cuscus.zerocircle.translate.ScreenTranslator
+import com.cuscus.zerocircle.translate.TranslateProblem
+import com.cuscus.zerocircle.translate.drawTranslation
+import com.cuscus.zerocircle.translate.paragraphsOf
+import com.cuscus.zerocircle.translate.translatedWords
 import com.cuscus.zerocircle.ui.theme.ZeroCircleTheme
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -78,8 +93,15 @@ internal class CapturedScreen {
     var pendingTap by mutableStateOf<Offset?>(null)
 
     /** Text that can be selected: read from the image or, without it, given by the app. */
-    val words: List<Word> by derivedStateOf {
+    val originalWords: List<Word> by derivedStateOf {
         readWords?.takeIf { it.isNotEmpty() } ?: wordsFromBlocks(texts)
+    }
+
+    val translation = TranslationState()
+
+    /** What is on the screen now: the translation, or the original. */
+    val words: List<Word> by derivedStateOf {
+        translation.words?.takeIf { translation.isShown } ?: originalWords
     }
 
     /** The selected text. It never exists together with [region]. */
@@ -120,6 +142,7 @@ internal class CapturedScreen {
         readDetails = ""
         isReading = false
         imageBlocked = false
+        translation.clear()
     }
 }
 
@@ -136,7 +159,11 @@ internal class ZeroSession(context: Context) :
     private val prefs = AppPrefs.get(context)
     private val ocr = OcrClient(context)
     private val readJobs = mutableListOf<Job>()
+    private val store = ModelStore.get(context)
+    private val translator = ScreenTranslator(context, store)
     private var saveJob: Job? = null
+    private var translateJob: Job? = null
+    private var readingJob: Job? = null
     private var haptics: Haptics? = null
 
     override val lifecycle: Lifecycle get() = lifecycleRegistry
@@ -171,6 +198,9 @@ internal class ZeroSession(context: Context) :
                         onCopyDetails = ::copyDetails,
                         onShare = ::shareAndClose,
                         onSave = ::saveAndClose,
+                        onTranslate = ::translate,
+                        onShowOriginal = ::showOriginal,
+                        onAddLanguage = ::openLanguages,
                         onClose = ::close
                     )
                 }
@@ -201,7 +231,7 @@ internal class ZeroSession(context: Context) :
         screen.imageBlocked = screenshot == null
         if (screenshot == null) return
         screen.isReading = true
-        readJobs += lifecycleScope.launch {
+        readingJob = lifecycleScope.launch {
             val scale = displayWidth(context) / screenshot.width
             when (val result = ocr.read(screenshot)) {
                 is OcrResult.Done -> {
@@ -212,8 +242,19 @@ internal class ZeroSession(context: Context) :
                 is OcrResult.Failed -> screen.readError = result.code
             }
             screen.isReading = false
-        }
+            prepareTranslation()
+        }.also { readJobs += it }
     }
+
+    /** Loads the model before the button is touched, but only for a foreign screen. */
+    private fun prepareTranslation() {
+        val texts = screen.originalWords.map { it.text }
+        readJobs += lifecycleScope.launch { translator.prepare(texts, wantedLanguages()) }
+    }
+
+    /** From the most to the least desired. */
+    private fun wantedLanguages(): List<String> =
+        listOfNotNull(prefs.translateTo, Locale.getDefault().language)
 
     override fun onHandleAssist(state: AssistState) {
         val structure = state.assistStructure ?: return
@@ -227,13 +268,15 @@ internal class ZeroSession(context: Context) :
     }
 
     /**
-     * The first back clears the selection, the next one closes the overlay. Closing
+     * Back first clears the selection, then the translation, then closes the overlay. Closing
      * destroys the session, so no screen content is kept for later.
      */
     override fun onBackPressed() {
         if (screen.hasSelection) {
             haptics?.release()
             screen.clearSelection()
+        } else if (screen.translation.isShown) {
+            showOriginal()
         } else {
             close()
         }
@@ -259,6 +302,8 @@ internal class ZeroSession(context: Context) :
     private fun forgetScreen() {
         readJobs.forEach { it.cancel() }
         readJobs.clear()
+        translateJob?.cancel()
+        translator.close()
         ocr.close()
         screen.clear()
     }
@@ -283,16 +328,113 @@ internal class ZeroSession(context: Context) :
         val bitmap = screen.bitmap ?: return
         val scale = bitmap.width / displayWidth(context)
         val area = toPixelArea(region, scale, bitmap.width, bitmap.height) ?: return
+        val texts = if (screen.translation.isShown) screen.translation.texts.toList() else emptyList()
         if (saveJob?.isActive == true) return
         saveJob = lifecycleScope.launch {
             val isSaved = withContext(Dispatchers.IO) {
-                ScreenshotStore.save(context, bitmap, area)
+                ScreenshotStore.save(context, if (texts.isEmpty()) bitmap else withTexts(bitmap, scale, texts), area)
             }
             if (isSaved) haptics?.success() else haptics?.failure()
             val message = if (isSaved) R.string.overlay_saved else R.string.overlay_save_failed
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             if (isSaved) finish()
         }
+    }
+
+    /** The image as it is seen, with the translation over the original texts. */
+    private fun withTexts(bitmap: Bitmap, scale: Float, texts: List<PaintedText>): Bitmap {
+        val copy = requireNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, true))
+        Canvas(copy).apply {
+            scale(scale, scale)
+            drawTranslation(texts)
+        }
+        return copy
+    }
+
+    /** @param chosen languages picked by the user, or null to choose them from the text. */
+    private fun translate(chosen: Direction?) {
+        val state = screen.translation
+        screen.clearSelection()
+        // The same translation is still there when the user only looked at the original.
+        if (chosen == null && state.words != null) {
+            state.isShown = true
+            return
+        }
+        state.clear()
+        state.isShown = true
+        state.isWorking = true
+        if (chosen != null) prefs.updateTranslateTo(chosen.to)
+        val previous = translateJob
+        translateJob = lifecycleScope.launch {
+            // Both use the same process, so the old request has to end first.
+            previous?.cancelAndJoin()
+            // The button is there from the beginning, even while the text is being read.
+            readingJob?.join()
+            val words = screen.originalWords
+            val problem = runTranslation(state, words, chosen)
+            state.isWorking = false
+            state.problem = problem?.first
+            state.problemCode = problem?.second.orEmpty()
+            if (problem == null) {
+                screen.clearSelection()
+                state.words = translatedWords(words, state.paragraphs, state.texts)
+                haptics?.success()
+            } else {
+                haptics?.failure()
+            }
+        }
+    }
+
+    private suspend fun runTranslation(
+        state: TranslationState,
+        words: List<Word>,
+        chosen: Direction?
+    ): Pair<TranslateProblem, String>? {
+        if (words.isEmpty()) return null
+        if (store.models.isEmpty()) return TranslateProblem.NO_LANGUAGES to ""
+        val direction = chosen?.let(translator::possible) ?: translator.direction(
+            texts = words.map { it.text },
+            wanted = wantedLanguages()
+        ) ?: return TranslateProblem.NO_ROUTE to ""
+        state.direction = direction
+        state.sources = translator.sources()
+        state.targets = translator.targets(direction.from)
+        val size = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+        val image = withContext(Dispatchers.Default) {
+            // Pixels cannot be read from graphics memory, where the screenshot usually is.
+            screen.bitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                ?.let { BitmapPixels(it, size.width().toFloat() / it.width) }
+                ?: PlainPixels(size.width(), size.height())
+        }
+        state.paragraphs = withContext(Dispatchers.Default) { paragraphsOf(words, image) }
+        return translator.translate(
+            paragraphs = state.paragraphs,
+            image = image,
+            direction = direction,
+            onProgress = { state.progress = it },
+            onText = {
+                haptics?.step()
+                state.texts += it
+            }
+        )
+    }
+
+    private fun showOriginal() {
+        haptics?.release()
+        translateJob?.cancel()
+        screen.clearSelection()
+        val state = screen.translation
+        if (state.words == null) state.clear() else state.isShown = false
+    }
+
+    private fun openLanguages() {
+        haptics?.click()
+        context.startActivity(
+            Intent(context, MainActivity::class.java)
+                .setAction(MainActivity.ACTION_LANGUAGES)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        finish()
     }
 
     /** Nothing is sent by ZeroCircle: Android asks the user which app gets the text. */

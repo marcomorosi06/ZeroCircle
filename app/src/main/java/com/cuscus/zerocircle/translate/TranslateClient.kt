@@ -30,6 +30,11 @@ internal class TranslateClient(context: Context) {
     private val context = context.applicationContext
     private var connection: Connection? = null
 
+    /** Starts the isolated process, so it is ready for the first request. */
+    fun open() {
+        connect()
+    }
+
     /** @param folder where the files of the model are, with their standard names. */
     suspend fun translate(
         id: String,
@@ -49,7 +54,7 @@ internal class TranslateClient(context: Context) {
         } finally {
             current.waiting -= answer
             // A process that ended or hangs is of no use to the next request.
-            if (!answer.isCompleted || current.isBroken) close()
+            if (connection === current && (!answer.isCompleted || current.isBroken)) close()
         }
     }
 

@@ -25,7 +25,7 @@ class ModelIntegrityTest {
         )
     }
 
-    /** If these change on purpose, run tools/make_ocr_helpers.py and update the hashes. */
+    /** If these change on purpose, run tools/make_model_helpers.py and update the hashes. */
     @Test
     fun helpersAreTheOnesInTheTool() {
         assertEquals(
@@ -39,6 +39,10 @@ class ModelIntegrityTest {
         assertEquals(
             "c232ef483498d8043f68a48804933f3e2d671e3d2240727c7ffba8cfaa99c9d2",
             hash("best.onnx")
+        )
+        assertEquals(
+            "5b7a9c0280fed9659177598f4a07fd67fea1849387d3ae23fa3be1f8d94842b5",
+            hash("../translate/choose.onnx")
         )
     }
 

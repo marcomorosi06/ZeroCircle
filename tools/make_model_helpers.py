@@ -5,7 +5,7 @@ They contain no trained data. Running these steps in the native runtime is many 
 faster than in Kotlin, above all in debug builds. Usage:
 
     pip install onnx==1.24.0
-    python3 tools/make_ocr_helpers.py app/src/main/assets/ocr
+    python3 tools/make_model_helpers.py app/src/main/assets
 """
 import pathlib
 import sys
@@ -76,14 +76,33 @@ def best():
         [constant("one", TensorProto.INT64, [1])])
 
 
+def choose():
+    """Finds the most likely next token of a translation, which is never the padding."""
+    nodes = [
+        helper.make_node("Gather", ["logits", "last"], ["scores"], axis=1),
+        helper.make_node("ScatterElements", ["scores", "padding", "never"], ["allowed"], axis=1),
+        helper.make_node("ArgMax", ["allowed"], ["token"], axis=1, keepdims=0),
+    ]
+    return helper.make_graph(
+        nodes, "choose",
+        [value("logits", TensorProto.FLOAT, [1, "length", "tokens"]),
+         value("padding", TensorProto.INT64, [1, 1])],
+        [value("token", TensorProto.INT64, [1])],
+        [helper.make_tensor("last", TensorProto.INT64, [], [-1]),
+         helper.make_tensor("never", TensorProto.FLOAT, [1, 1], [float("-inf")])])
+
+
 def main():
     folder = pathlib.Path(sys.argv[1])
-    for build in (prepare, shrink, best):
+    for build, name in (
+            (prepare, "ocr"), (shrink, "ocr"), (best, "ocr"), (choose, "translate")):
         model = helper.make_model(
             build(), producer_name="ZeroCircle",
             opset_imports=[helper.make_opsetid("", OPSET)], ir_version=IR_VERSION)
         checker.check_model(model, full_check=True)
-        (folder / f"{build.__name__}.onnx").write_bytes(model.SerializeToString(deterministic=True))
+        target = folder / name / f"{build.__name__}.onnx"
+        target.parent.mkdir(exist_ok=True)
+        target.write_bytes(model.SerializeToString(deterministic=True))
 
 
 if __name__ == "__main__":

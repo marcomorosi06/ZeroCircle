@@ -118,13 +118,35 @@ class SentencePieceModel(val pieces: List<Piece>) {
                 val (field, wire) = top.tag()
                 if (field == 1 && wire == 2) {
                     val (start, end) = top.delimited()
-                    pieces += piece(ProtoReader(bytes, start, end))
+                    pieces += plainPiece(bytes, start, end) ?: piece(ProtoReader(bytes, start, end))
                 } else {
                     top.skip(wire)
                 }
             }
             require(pieces.isNotEmpty()) { "No pieces in the SentencePiece model" }
             return SentencePieceModel(pieces)
+        }
+
+        /**
+         * Reads a piece written in the usual way: a short text, its score and maybe its
+         * type. There are tens of thousands of them while the user waits, so this does
+         * without the general reader. Null when the piece is written in any other way.
+         */
+        private fun plainPiece(bytes: ByteArray, start: Int, end: Int): Piece? {
+            if (end - start < 7 || bytes[start].toInt() != 0x0A) return null
+            val length = bytes[start + 1].toInt()
+            val score = start + 2 + length
+            if (length < 0 || score + 5 > end || bytes[score].toInt() != 0x15) return null
+            val type = when (end - score) {
+                5 -> NORMAL
+                7 -> if (bytes[score + 5].toInt() == 0x18) bytes[score + 6].toInt() else return null
+                else -> return null
+            }
+            val bits = (bytes[score + 1].toInt() and 0xFF) or
+                ((bytes[score + 2].toInt() and 0xFF) shl 8) or
+                ((bytes[score + 3].toInt() and 0xFF) shl 16) or
+                ((bytes[score + 4].toInt() and 0xFF) shl 24)
+            return Piece(String(bytes, start + 2, length, Charsets.UTF_8), Float.fromBits(bits), type)
         }
 
         private fun piece(r: ProtoReader): Piece {

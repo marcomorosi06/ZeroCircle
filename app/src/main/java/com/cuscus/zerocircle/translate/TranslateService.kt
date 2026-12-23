@@ -1,5 +1,6 @@
 package com.cuscus.zerocircle.translate
 
+import ai.onnxruntime.OrtEnvironment
 import android.app.Service
 import android.content.Intent
 import android.os.Bundle
@@ -16,6 +17,7 @@ import androidx.core.os.BundleCompat
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import java.util.concurrent.FutureTask
 import org.json.JSONObject
 
 /**
@@ -34,12 +36,13 @@ class TranslateService : Service() {
     override fun onCreate() {
         super.onCreate()
         thread.start()
-        messenger = Messenger(
-            Handler(thread.looper) { message ->
-                if (message.what == TRANSLATE) answer(message)
-                true
-            }
-        )
+        val handler = Handler(thread.looper) { message ->
+            if (message.what == TRANSLATE) answer(message)
+            true
+        }
+        // Loads the native library at once. If it fails, the first request says why.
+        handler.post { runCatching { OrtEnvironment.getEnvironment() } }
+        messenger = Messenger(handler)
     }
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
@@ -98,17 +101,18 @@ class TranslateService : Service() {
             // One model at a time: two of them could be too much for the memory.
             loaded?.close()
             loaded = null
-            val vocab = vocabulary(text(files.getValue(OpusMt.Kind.VOCAB)))
-            val tokenizer = MarianTokenizer(
-                source = SentencePieceModel.parse(bytes(files.getValue(OpusMt.Kind.SOURCE))),
-                vocab = vocab,
-                config = MarianConfig.fromVocab(vocab)
-            )
-            return OpusTranslator(
-                tokenizer = tokenizer,
+            val networks = ModelNetworks(
                 encoder = map(files.getValue(OpusMt.Kind.ENCODER)),
-                decoder = map(files.getValue(OpusMt.Kind.DECODER))
-            ).also {
+                decoder = map(files.getValue(OpusMt.Kind.DECODER)),
+                choice = asset("translate/choose.onnx")
+            )
+            val pieces = bytes(files.getValue(OpusMt.Kind.SOURCE))
+            val source = FutureTask { SentencePieceModel.parse(pieces) }
+            Thread(source, "pieces").start()
+            return OpusTranslator.open(networks) {
+                val vocab = vocabulary(text(files.getValue(OpusMt.Kind.VOCAB)))
+                MarianTokenizer(source.get(), vocab, MarianConfig.fromVocab(vocab))
+            }.also {
                 loaded = it
                 loadedId = id
             }
@@ -127,6 +131,11 @@ class TranslateService : Service() {
                 put(token, id)
             }
         }
+    }
+
+    private fun asset(name: String): ByteBuffer {
+        val content = assets.open(name).use { it.readBytes() }
+        return ByteBuffer.allocateDirect(content.size).put(content).apply { rewind() }
     }
 
     private fun map(file: ParcelFileDescriptor): ByteBuffer =

@@ -143,3 +143,20 @@
 - The `.gitignore` now lists what may be uploaded, and excludes everything else.
 
 - The languages page says what each file translates, and which ones are ready.
+
+### Translation on the screen
+
+- "Translate" puts the translation over the original texts, with their position,
+  size and colors. Each one appears as soon as it is ready.
+- The language of the screen is recognized. The two languages can be changed in
+  the overlay, and the last one chosen to read is remembered.
+- Translated texts can be selected, copied, shared and saved in the image.
+
+### Faster translation
+
+- The translate icon is always in the overlay, also while the text is being read.
+- Each word takes about a quarter of the time: the vocabulary of the model was
+  unpacked again for every one of them.
+- The parts of a model load together, and they start before the button is touched
+  when the screen is in another language.
+- The vocabulary of a model is read several times faster.

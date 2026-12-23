@@ -15,4 +15,4 @@
 
 prepare.onnx, shrink.onnx and best.onnx are part of ZeroCircle. They contain no
 trained data: they resize images and simplify the outputs. They are created by
-tools/make_ocr_helpers.py, which always gives the same files.
+tools/make_model_helpers.py, which always gives the same files.

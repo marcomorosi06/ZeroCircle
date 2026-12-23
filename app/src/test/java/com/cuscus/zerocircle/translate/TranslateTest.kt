@@ -77,21 +77,11 @@ class TranslateTest {
     }
 
     @Test
-    fun `the greedy search stops at the end, never writes padding and gives up on a stuck word`() {
+    fun `the greedy search stops at the end and gives up on a stuck word`() {
         val wanted = intArrayOf(4, 5)
-        val ids = GreedyDecoder.decode(config, 20) { sofar ->
-            FloatArray(11) { i ->
-                val step = sofar.size - 1
-                when {
-                    i == 8 -> 100f
-                    step < wanted.size && i == wanted[step] -> 10f
-                    step >= wanted.size && i == 0 -> 10f
-                    else -> 0f
-                }
-            }
-        }
+        val ids = GreedyDecoder.decode(config, 20) { written -> wanted.getOrElse(written.size - 1) { 0 } }
         assertArrayEquals(wanted, ids)
-        val stuck = GreedyDecoder.decode(config, 50) { FloatArray(11) { i -> if (i == 4) 5f else 0f } }
+        val stuck = GreedyDecoder.decode(config, 50) { 4 }
         assertEquals(GreedyDecoder.MAX_REPEAT - 1, stuck.size)
     }
 

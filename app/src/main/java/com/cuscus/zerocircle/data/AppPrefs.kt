@@ -24,6 +24,10 @@ class AppPrefs private constructor(private val prefs: SharedPreferences) {
     var dynamicColor by mutableStateOf(prefs.getBoolean(KEY_DYNAMIC_COLOR, true))
         private set
 
+    /** Language of the translations, or null to follow the phone. */
+    var translateTo by mutableStateOf(prefs.getString(KEY_TRANSLATE_TO, null))
+        private set
+
     /** Null until ZeroCircle is opened over an app for the first time. */
     var screenAccess by mutableStateOf(readScreenAccess())
         private set
@@ -41,6 +45,11 @@ class AppPrefs private constructor(private val prefs: SharedPreferences) {
     fun updateDynamicColor(value: Boolean) {
         dynamicColor = value
         prefs.edit { putBoolean(KEY_DYNAMIC_COLOR, value) }
+    }
+
+    fun updateTranslateTo(value: String) {
+        translateTo = value
+        prefs.edit { putString(KEY_TRANSLATE_TO, value) }
     }
 
     fun updateScreenAccess(value: ScreenAccess) {
@@ -73,6 +82,7 @@ class AppPrefs private constructor(private val prefs: SharedPreferences) {
         private const val KEY_SETUP_DONE = "setup_done"
         private const val KEY_CALM_MOTION = "calm_motion"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
+        private const val KEY_TRANSLATE_TO = "translate_to"
         private const val KEY_ACCESS_IMAGE = "access_image"
         private const val KEY_ACCESS_TEXT = "access_text"
 

@@ -127,13 +127,16 @@ object LanguageGuess {
         "id" to "dan yang di ini itu tidak aku kamu dia kami kita dengan untuk ada ke dari".words(),
     )
 
-    fun guess(texts: List<String>): Guess? {
+    /** @param among the only possible answers, or null for all the known languages. */
+    fun guess(texts: List<String>, among: Set<String>? = null): Guess? {
         val sample = texts.joinToString(" ").take(MAX_CHARS)
         if (sample.isBlank()) return null
         script(sample)?.let { return it }
         val words = sample.lowercase(Locale.ROOT).split(Regex("[^\\p{L}']+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return null
-        val scores = COMMON.mapValues { (_, common) -> words.count { it in common }.toFloat() / words.size }
+        val known = COMMON.filterKeys { among == null || it in among }
+        if (known.isEmpty()) return null
+        val scores = known.mapValues { (_, common) -> words.count { it in common }.toFloat() / words.size }
         val ranked = scores.entries.sortedByDescending { it.value }
         val top = ranked[0]
         if (top.value < MIN_SHARE) return null

@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
                 ZeroCircleApp(
                     prefs = prefs,
                     isAssistant = isAssistant,
-                    startsOnLanguages = pack != null,
+                    startsOnLanguages = pack != null || intent.action == ACTION_LANGUAGES,
                     onOpenAssistantSettings = { openAssistantSettings(this) },
                     onOpenOverlay = ::openOverlay
                 )
@@ -53,5 +53,10 @@ class MainActivity : ComponentActivity() {
         if (!showAssist(null)) {
             Toast.makeText(this, R.string.overlay_open_failed, Toast.LENGTH_LONG).show()
         }
+    }
+
+    companion object {
+        /** Opens the translation languages. */
+        const val ACTION_LANGUAGES = "com.cuscus.zerocircle.action.LANGUAGES"
     }
 }

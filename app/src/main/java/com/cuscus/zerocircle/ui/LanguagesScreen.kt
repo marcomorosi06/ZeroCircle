@@ -51,6 +51,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Name that the models use for all the languages together. */
+private const val MANY = "mul"
+
 /** The translation models: which ones are ready, and how to add others. */
 @Composable
 internal fun LanguagesScreen(onBack: () -> Unit) {
@@ -134,6 +137,17 @@ private fun LanguageList(store: ModelStore, onOpen: (String) -> Unit, onBack: ()
     }
 }
 
+/** In the order of the names that the user reads. The pack of many languages is last. */
+private val packOrder = compareBy<LanguagePack>(
+    { it.language == MANY },
+    { Locale.forLanguageTag(it.language).displayLanguage }
+)
+
+private fun InstalledModel.isFrom(pack: LanguagePack): Boolean {
+    val pair = Languages.pairOf(repo) ?: return false
+    return pack.language in pair.toList().map { Languages.normalize(it) }
+}
+
 /** One tap opens the download. When it ends, its notification opens this app again. */
 @Composable
 private fun PackSection(store: ModelStore, packs: List<LanguagePack>) {
@@ -144,12 +158,13 @@ private fun PackSection(store: ModelStore, packs: List<LanguagePack>) {
         if (uri != null) store.importPack(uri)
     }
     Section(stringResource(R.string.languages_add)) {
-        packs.forEachIndexed { index, pack ->
+        packs.sortedWith(packOrder).forEachIndexed { index, pack ->
             val size = Formatter.formatShortFileSize(context, pack.bytes)
-            val detail = if (pack.language in opened) {
-                stringResource(R.string.languages_pack_opened)
-            } else {
-                stringResource(R.string.languages_pack_download, size)
+            val detail = when {
+                store.models.any { it.isFrom(pack) } -> stringResource(R.string.languages_pack_ready)
+                pack.language in opened -> stringResource(R.string.languages_pack_opened)
+                pack.language == MANY -> stringResource(R.string.languages_pack_many, size)
+                else -> stringResource(R.string.languages_pack_download, size)
             }
             LanguageRow(index, packs.size, languageName(pack.language), detail) {
                 if (openLink(context, pack.url)) opened = opened + pack.language
@@ -365,7 +380,7 @@ private fun pairName(repo: String): String {
 
 @Composable
 private fun languageName(code: String): String = when {
-    code == "mul" -> stringResource(R.string.languages_many)
+    code == MANY -> stringResource(R.string.languages_many)
     Languages.isGroup(code) -> code
     else -> Locale.forLanguageTag(Languages.normalize(code)).displayLanguage
         .replaceFirstChar { it.titlecase() }

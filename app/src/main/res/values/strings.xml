@@ -85,8 +85,10 @@
     <string name="settings_version">Version</string>
     <string name="settings_translation">Translation</string>
     <string name="languages_title">Translation languages</string>
-    <string name="languages_text">Translations stay on your phone. ZeroCircle has no internet access, so your browser downloads each language and you import it here. A pair that is missing goes through English.</string>
-    <string name="languages_pack_download">%1$s. Tap to download</string>
+    <string name="languages_text">Translations stay on your phone. ZeroCircle has no internet access, so your browser downloads each language and you import it here. Every language is translated through English: with two of them you can also translate from one to the other.</string>
+    <string name="languages_pack_download">To and from English. %1$s, tap to download</string>
+    <string name="languages_pack_many">To and from English for about 170 other languages, less precise. %1$s, tap to download</string>
+    <string name="languages_pack_ready">Ready</string>
     <string name="languages_pack_opened">When the download ends, open it from its notification or import it below</string>
     <string name="languages_pack_import">Import a downloaded file</string>
     <string name="languages_unknown_pack">This file is not a language of this version of ZeroCircle, or its download is not complete.</string>

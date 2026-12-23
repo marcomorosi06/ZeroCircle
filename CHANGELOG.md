@@ -141,3 +141,5 @@
 - Added the script and the GitHub workflow that build and publish these files. The
   hashes in `translation_packs.json` are part of the app.
 - The `.gitignore` now lists what may be uploaded, and excludes everything else.
+
+- The languages page says what each file translates, and which ones are ready.

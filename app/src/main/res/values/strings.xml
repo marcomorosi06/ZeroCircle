@@ -1,0 +1,140 @@
+<resources>
+    <string name="app_name">ZeroCircle</string>
+
+    <!-- Actions -->
+    <string name="action_back">Back</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_finish">Finish</string>
+    <string name="action_not_now">Not now</string>
+    <string name="action_open_settings">Open settings</string>
+    <string name="action_set_assistant">Set as assistant</string>
+    <string name="action_allow_access">Allow access</string>
+    <string name="action_try">Try it</string>
+    <string name="action_try_again">Try again</string>
+    <string name="action_start">Start</string>
+
+    <!-- First run -->
+    <string name="setup_step">Step %1$d of %2$d</string>
+    <string name="setup_promise_title">Circle it. Keep it private.</string>
+    <string name="setup_promise_text">ZeroCircle works on your device. It has no internet permission, so Android itself blocks it from going online.</string>
+    <string name="setup_assistant_title">Make it your assistant</string>
+    <string name="setup_assistant_text">Android asks you to do this in its settings. ZeroCircle sees the screen only when you open it.</string>
+    <string name="setup_step_choose">Choose ZeroCircle</string>
+    <string name="setup_step_choose_text">As the digital assistant app</string>
+    <string name="setup_step_text">Allow text from the screen</string>
+    <string name="setup_step_text_text">To select and copy words</string>
+    <string name="setup_step_image">Allow the screenshot</string>
+    <string name="setup_step_image_text">To show the screen under your circle</string>
+    <string name="setup_assistant_done_title">You are almost there</string>
+    <string name="setup_assistant_done_text">ZeroCircle is your assistant. Now test it for real.</string>
+
+    <!-- Practice -->
+    <string name="practice_title">Try it</string>
+    <string name="practice_text">Press Start, then circle or tap one of these lines. You can also use the assistant gesture of your phone.</string>
+    <string name="practice_sample_1">Dinner at the old lighthouse, 8 pm</string>
+    <string name="practice_sample_2">Bring the blue umbrella</string>
+    <string name="practice_sample_3">The cat has already eaten</string>
+    <string name="practice_result_none">Not tried yet</string>
+    <string name="practice_result_access">ZeroCircle opened, but it cannot see the screen. Allow both text and screenshot in the assistant settings.</string>
+    <string name="practice_result_ready">It works. Android gives access to the screen.</string>
+
+    <!-- Home: status -->
+    <string name="status_assistant_title">Not your assistant yet</string>
+    <string name="status_assistant_text">Android needs this choice before ZeroCircle can open over other apps.</string>
+    <string name="status_unsupported_title">Not supported here</string>
+    <string name="status_unsupported_text">Android does not allow assistants in work profiles or on devices with very little memory.</string>
+    <string name="status_access_title">Cannot see the screen</string>
+    <string name="status_access_text">Allow both text and screenshot in the assistant settings, then try again.</string>
+    <string name="status_try_title">One last check</string>
+    <string name="status_try_text">Open ZeroCircle once to make sure that everything works.</string>
+    <string name="status_ready_title">Ready to circle</string>
+    <string name="status_ready_text">Use the assistant gesture of your phone in any app. It is often a swipe from a bottom corner.</string>
+
+    <!-- Home: capabilities -->
+    <string name="capabilities_title">What it can do</string>
+    <string name="capability_text">Select text on screen</string>
+    <string name="capability_image_text">Read text in images</string>
+    <string name="capability_translate">Translate on screen</string>
+    <string name="capability_objects">Select objects</string>
+    <string name="capability_ready">Ready</string>
+    <string name="capability_not_tried">Not tried yet</string>
+    <string name="capability_needs_setup">Needs setup</string>
+    <string name="capability_unsupported">Not supported here</string>
+    <string name="capability_later">Not available yet</string>
+
+    <!-- Home: privacy -->
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_internet">Internet access</string>
+    <string name="privacy_internet_no">No permission</string>
+    <string name="privacy_internet_yes">Permission present. This is not an official build.</string>
+    <string name="privacy_backup">Backup of app data</string>
+    <string name="privacy_backup_off">Off</string>
+    <string name="privacy_backup_on">On. This is not an official build.</string>
+    <string name="privacy_screen">Screen content</string>
+    <string name="privacy_screen_value">Forgotten when you close the overlay, unless you save it</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_dynamic_color">Wallpaper colors</string>
+    <string name="settings_dynamic_color_text">Turn off to use the lilac palette</string>
+    <string name="settings_calm_motion">Calmer motion</string>
+    <string name="settings_calm_motion_text">Animations with less bounce</string>
+    <string name="settings_about">App</string>
+    <string name="settings_assistant">Assistant settings</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_translation">Translation</string>
+    <string name="languages_title">Translation languages</string>
+    <string name="languages_text">Translations stay on your phone. ZeroCircle has no internet access, so your browser downloads each language and you import it here. A pair that is missing goes through English.</string>
+    <string name="languages_pack_download">%1$s. Tap to download</string>
+    <string name="languages_pack_opened">When the download ends, open it from its notification or import it below</string>
+    <string name="languages_pack_import">Import a downloaded file</string>
+    <string name="languages_unknown_pack">This file is not a language of this version of ZeroCircle, or its download is not complete.</string>
+    <string name="languages_ready">Ready</string>
+    <string name="languages_add">Add a language</string>
+    <string name="languages_other">Another model</string>
+    <string name="languages_other_hint">owner/opus-mt-xx-yy</string>
+    <string name="languages_pair">%1$s to %2$s</string>
+    <string name="languages_many">Many languages</string>
+    <string name="languages_download">1. Download these files</string>
+    <string name="languages_opened">Opened in the browser</string>
+    <string name="languages_json_hint">Use the download button on its page</string>
+    <string name="languages_import">2. Import the files</string>
+    <string name="languages_copying">Copying the files</string>
+    <string name="languages_checking">Checking the model</string>
+    <string name="languages_missing">Some files are missing: %1$s. Select all four together.</string>
+    <string name="languages_no_space">There is not enough free space.</string>
+    <string name="languages_broken">This model does not work. Download the files again. Code: %1$s</string>
+    <string name="languages_try_hint">Text to translate</string>
+    <string name="languages_try">Translate</string>
+    <string name="languages_translating">Translating</string>
+    <string name="languages_try_failed">Not translated. Code: %1$s</string>
+    <string name="languages_remove">Remove</string>
+    <string name="languages_remove_title">Remove this language?</string>
+    <string name="languages_remove_text">You can import it again later.</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="ocr_test_title">Test text recognition</string>
+    <string name="ocr_test_running">Reading a sample image</string>
+    <string name="ocr_test_ok">Text recognition works</string>
+    <string name="ocr_test_failed">Text recognition does not work. Copy the report to get help.</string>
+    <string name="ocr_test_copy">Copy report</string>
+    <string name="licenses_title">Open source licenses</string>
+
+    <!-- Overlay -->
+    <string name="overlay_open_failed">Android did not open the assistant. Check the assistant settings.</string>
+    <string name="overlay_no_words">No text found. You can still circle something to save it.</string>
+    <string name="overlay_copy_details">Copy details</string>
+    <string name="overlay_hint">Circle anything, or tap a text.</string>
+    <string name="overlay_no_text">No readable text found here.</string>
+    <string name="overlay_image_blocked">This screen cannot be captured. The app or your assistant settings may block it.</string>
+    <string name="overlay_copy">Copy</string>
+    <string name="overlay_share">Share</string>
+    <string name="overlay_reading">Reading the text on the screen</string>
+    <string name="overlay_read_failed">Text in images could not be read. Code: %1$s</string>
+    <string name="overlay_adjust">Drag the corners to adjust, or the center to move.</string>
+    <string name="overlay_save">Save</string>
+    <string name="overlay_saved">Saved with your screenshots</string>
+    <string name="overlay_save_failed">Could not save the image</string>
+    <string name="overlay_select_all">Select all text</string>
+    <string name="overlay_close">Close</string>
+</resources>

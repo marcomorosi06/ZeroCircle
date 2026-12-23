@@ -1,0 +1,150 @@
+package com.cuscus.zerocircle.translate
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
+import android.os.ParcelFileDescriptor
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal sealed interface Translated {
+    /** @param targets languages the model can write, or empty when it is only one. */
+    class Done(val texts: List<String>, val targets: Set<String>) : Translated
+
+    /** @param code type of the error. It never contains the text. */
+    class Failed(val code: String) : Translated
+}
+
+/** Talks to [TranslateService]. Use it from the main thread, and close it when done. */
+internal class TranslateClient(context: Context) {
+    private val context = context.applicationContext
+    private var connection: Connection? = null
+
+    /** @param folder where the files of the model are, with their standard names. */
+    suspend fun translate(
+        id: String,
+        folder: File,
+        texts: List<String>,
+        target: String
+    ): Translated {
+        val current = connect()
+        val answer = CompletableDeferred<Translated>()
+        current.waiting += answer
+        try {
+            return withTimeoutOrNull(TIMEOUT_MILLIS) {
+                val service = current.service.await() ?: return@withTimeoutOrNull null
+                send(service, id, folder, texts, target, answer)
+                answer.await()
+            } ?: Translated.Failed(if (current.isBroken) "CRASH" else "TIMEOUT")
+        } finally {
+            current.waiting -= answer
+            // A process that ended or hangs is of no use to the next request.
+            if (!answer.isCompleted || current.isBroken) close()
+        }
+    }
+
+    /** Ends the isolated process and frees its memory. */
+    fun close() {
+        connection?.let {
+            it.fail()
+            context.unbindService(it)
+        }
+        connection = null
+    }
+
+    private fun connect(): Connection = connection ?: Connection().also {
+        val intent = Intent(context, TranslateService::class.java)
+        if (!context.bindService(intent, it, Context.BIND_AUTO_CREATE)) it.fail()
+        connection = it
+    }
+
+    private suspend fun send(
+        service: Messenger,
+        id: String,
+        folder: File,
+        texts: List<String>,
+        target: String,
+        answer: CompletableDeferred<Translated>
+    ) {
+        val files = mutableListOf<ParcelFileDescriptor>()
+        try {
+            val request = Bundle().apply {
+                putString(TranslateService.KEY_MODEL, id)
+                putString(TranslateService.KEY_TARGET, target)
+                putStringArray(TranslateService.KEY_TEXTS, texts.toTypedArray())
+            }
+            withContext(Dispatchers.IO) {
+                for (kind in OpusMt.Kind.entries) {
+                    val file = ParcelFileDescriptor.open(
+                        File(folder, kind.fileName), ParcelFileDescriptor.MODE_READ_ONLY
+                    )
+                    files += file
+                    request.putParcelable(kind.name, file)
+                }
+            }
+            service.send(
+                Message.obtain(null, TranslateService.TRANSLATE).apply {
+                    data = request
+                    replyTo = Messenger(
+                        Handler(Looper.getMainLooper()) { reply ->
+                            answer.complete(resultOf(reply))
+                            true
+                        }
+                    )
+                }
+            )
+        } catch (error: Exception) {
+            answer.complete(Translated.Failed(error.javaClass.simpleName))
+        } finally {
+            files.forEach { it.close() }
+        }
+    }
+
+    private fun resultOf(reply: Message): Translated {
+        val texts = reply.data.getStringArray(TranslateService.KEY_TEXTS)
+        if (reply.what != TranslateService.DONE || texts == null) {
+            return Translated.Failed(
+                reply.data.getString(TranslateService.KEY_ERROR) ?: "ANSWER"
+            )
+        }
+        val targets = reply.data.getStringArray(TranslateService.KEY_TARGETS).orEmpty()
+        return Translated.Done(texts.toList(), targets.toSet())
+    }
+
+    private class Connection : ServiceConnection {
+        val service = CompletableDeferred<Messenger?>()
+        val waiting = mutableListOf<CompletableDeferred<Translated>>()
+        var isBroken = false
+            private set
+
+        fun fail() {
+            isBroken = true
+            service.complete(null)
+            waiting.forEach { it.complete(Translated.Failed("CRASH")) }
+        }
+
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            service.complete(Messenger(binder))
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) = fail()
+
+        override fun onBindingDied(name: ComponentName?) = fail()
+
+        override fun onNullBinding(name: ComponentName?) = fail()
+    }
+
+    private companion object {
+        const val TIMEOUT_MILLIS = 120_000L
+    }
+}

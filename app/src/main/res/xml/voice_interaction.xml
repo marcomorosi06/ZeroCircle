@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Since Android 17 an assistant gets no screenshot and no text without the last three. -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:recognitionService="com.cuscus.zerocircle.assist.SilentRecognitionService"
+    android:sessionService="com.cuscus.zerocircle.assist.ZeroSessionService"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false"
+    android:usesAssistData="true"
+    android:usesAssistScreenshots="true"
+    android:usesAssistStructureScreenContent="true"
+    tools:targetApi="37" />

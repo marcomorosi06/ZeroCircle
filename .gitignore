@@ -1,0 +1,92 @@
+# Nothing is uploaded unless it is listed here: a new file next to these ones stays on the
+# computer until someone decides that it belongs to the project.
+/*
+!/.github/
+!/.gitignore
+!/app/
+!/gradle/
+!/tools/
+!/CHANGELOG.md
+!/CONTRIBUTING.md
+!/LICENSE
+!/README.md
+!/SECURITY.md
+!/build.gradle.kts
+!/gradle.properties
+!/gradlew
+!/gradlew.bat
+!/settings.gradle.kts
+
+# The same for the app module: only its sources and its build file.
+/app/*
+!/app/.gitignore
+!/app/build.gradle.kts
+!/app/proguard-rules.pro
+!/app/src/
+
+# The rules below win over the ones above, in every folder.
+
+# Keys, passwords and accounts
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.gpg
+*.asc
+.env
+.env.*
+.netrc
+.npmrc
+*keystore*.properties
+*signing*.properties
+*secret*
+*credential*
+google-services.json
+*service-account*.json
+
+# Settings of this computer
+local.properties
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# Build output
+build/
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+__pycache__/
+*.pyc
+*.class
+*.dex
+*.apk
+*.aab
+*.apks
+*.idsig
+output-metadata.json
+mapping.txt
+
+# Reports that can contain names, paths or screens of this computer
+*.log
+*.hprof
+hs_err_pid*
+bugreport*
+Screenshot_*
+captures/
+
+# Patches, backups and downloaded models
+*.patch
+*.diff
+*.orig
+*.rej
+*.bak
+*.zip
+*.tar.gz

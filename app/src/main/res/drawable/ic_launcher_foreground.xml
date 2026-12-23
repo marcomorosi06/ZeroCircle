@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fallback foreground: an almost closed circle around the selected content. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M59.44,74.28A21,21 0 1 1 74.28,59.44"
+        android:strokeColor="@color/ic_launcher_ring"
+        android:strokeWidth="8"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="@color/ic_launcher_core"
+        android:pathData="M65.30,54.00C65.30,55.48 64.37,56.88 63.24,57.83C62.11,58.78 60.96,59.35 60.15,60.15C59.35,60.96 58.78,62.11 57.83,63.24C56.88,64.37 55.48,65.30 54.00,65.30C52.52,65.30 51.12,64.37 50.17,63.24C49.22,62.11 48.65,60.96 47.85,60.15C47.04,59.35 45.89,58.78 44.76,57.83C43.63,56.88 42.70,55.48 42.70,54.00C42.70,52.52 43.63,51.12 44.76,50.17C45.89,49.22 47.04,48.65 47.85,47.85C48.65,47.04 49.22,45.89 50.17,44.76C51.12,43.63 52.52,42.70 54.00,42.70C55.48,42.70 56.88,43.63 57.83,44.76C58.78,45.89 59.35,47.04 60.15,47.85C60.96,48.65 62.11,49.22 63.24,50.17C64.37,51.12 65.30,52.52 65.30,54.00Z" />
+</vector>

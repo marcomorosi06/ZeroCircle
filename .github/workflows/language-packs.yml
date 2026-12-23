@@ -1,0 +1,74 @@
+name: Language packs
+
+# Publishes the translation models that ZeroCircle imports, one file for each language.
+#
+# It starts only by hand, because the models almost never change: this keeps the use of
+# GitHub and Hugging Face small. Files are downloaded one at a time, and the script waits
+# when Hugging Face asks to. No secret is needed, and a published release is never changed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Name of the new release"
+        default: "languages-1"
+        required: true
+      languages:
+        description: "Codes separated by commas, such as it,es,fr. Empty for all"
+        default: ""
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: language-packs
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      # Never written inside the commands, where a crafted value could run code.
+      TAG: ${{ inputs.tag }}
+      LANGUAGES: ${{ inputs.languages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the release is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^languages-[0-9]+$ ]] || { echo "Use a name like languages-1"; exit 1; }
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "$TAG already exists: choose the next number"
+            exit 1
+          fi
+
+      - name: Build the packs
+        run: |
+          python3 tools/make_language_packs.py --repository "$GITHUB_REPOSITORY" \
+            --tag "$TAG" --output packs --languages "$LANGUAGES"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Translation models for ZeroCircle. Download a language, then import it in the app.
+
+          Opus-MT, by Jorg Tiedemann and the Language Technology Research Group at the
+          University of Helsinki, converted to ONNX by Xenova. The files were not changed.
+          Each archive has its notice and license.
+
+          `translation_packs.json` goes in `app/src/main/assets/` before the next build.
+          NOTES
+          # A draft stays hidden until every file is there. A pre-release is never "latest".
+          gh release create "$TAG" packs/*.zip packs/translation_packs.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Translation languages ($TAG)" --notes-file notes.md --draft --prerelease
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

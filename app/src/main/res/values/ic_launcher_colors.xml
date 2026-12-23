@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fallback colors, used when themed icons are off or unsupported. -->
+<resources>
+    <color name="ic_launcher_background">#FFDDD3FF</color>
+    <color name="ic_launcher_ring">#FF2A1A66</color>
+    <color name="ic_launcher_core">#FFD6336F</color>
+</resources>

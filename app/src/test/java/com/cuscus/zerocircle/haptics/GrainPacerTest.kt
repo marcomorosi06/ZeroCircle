@@ -34,4 +34,12 @@ class GrainPacerTest {
         pacer.reset()
         assertFalse(pacer.move(5f, 1L))
     }
+
+    @Test
+    fun aLongerGapMakesARareTick() {
+        // One second of a fast finger on a phone that reports 120 positions.
+        fun ticks(pacer: GrainPacer) = (0L until 1_000L step 8).count { pacer.move(10f, it) }
+        assertTrue(ticks(GrainPacer(26f)) > 25)
+        assertTrue(ticks(GrainPacer(84f, minGapMillis = 140)) <= 8)
+    }
 }

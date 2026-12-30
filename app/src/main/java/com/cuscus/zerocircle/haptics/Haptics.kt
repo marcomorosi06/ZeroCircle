@@ -1,6 +1,7 @@
 package com.cuscus.zerocircle.haptics
 
 import android.os.Build
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Composable
@@ -10,10 +11,14 @@ import androidx.compose.ui.platform.LocalView
 /**
  * One feeling for each meaning, so the same event always feels the same.
  *
- * It uses the effects that the phone maker tuned for its own motor. They need no
- * vibration permission and follow the touch feedback setting of the system.
+ * It uses the effects that the phone maker tuned for its own motor. Only [glide] is made
+ * here, because the system has no continuous effect. All of them follow the touch feedback
+ * setting of the system.
  */
 class Haptics(private val view: View) {
+    private val hum by lazy { Hum(view.context) }
+    private var lastStep = 0L
+
     /** A light touch: something appeared or was opened. */
     fun open() = perform(HapticFeedbackConstants.CLOCK_TICK)
 
@@ -32,6 +37,18 @@ class Haptics(private val view: View) {
         HapticFeedbackConstants.TEXT_HANDLE_MOVE
     )
 
+    /**
+     * The finger draws or drags something: one soft vibration for the whole movement. Returns
+     * false when the motor of the phone can only make ticks.
+     */
+    fun glide(distance: Float): Boolean {
+        if (hum.isAvailable) hum.move(distance)
+        return hum.isAvailable
+    }
+
+    /** The movement ended. It comes before the effect that says why. */
+    fun glideEnd() = hum.stop()
+
     /** The loop closes: the most important moment, and the fullest effect. */
     fun loopClosed() = perform(HapticFeedbackConstants.CONFIRM)
 
@@ -44,8 +61,16 @@ class Haptics(private val view: View) {
     /** A text was selected by holding it, as everywhere in Android. */
     fun hold() = perform(HapticFeedbackConstants.LONG_PRESS)
 
-    /** The text selection grows or shrinks. */
-    fun step() = perform(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+    /** The text selection grows or shrinks. Letters passed in a hurry are not all felt. */
+    fun step() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastStep < STEP_GAP_MILLIS) return
+        lastStep = now
+        perform(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+    }
+
+    /** A list arrived at its start or at its end. */
+    fun edge() = grain()
 
     /** A border or the whole selection was grabbed. */
     fun grab() = perform(
@@ -75,6 +100,10 @@ class Haptics(private val view: View) {
     private fun perform(effect: Int, fallback: Int = effect) {
         val isRich = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
         view.performHapticFeedback(if (isRich) effect else fallback)
+    }
+
+    private companion object {
+        const val STEP_GAP_MILLIS = 50L
     }
 }
 

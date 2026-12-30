@@ -34,7 +34,8 @@ class AssistantDeclarationTest {
             mapOf(
                 "INTERNET" to true,
                 "ACCESS_NETWORK_STATE" to true,
-                "READ_ASSIST_STRUCTURE_SCREEN_CONTENT" to false
+                "READ_ASSIST_STRUCTURE_SCREEN_CONTENT" to false,
+                "VIBRATE" to false
             ),
             permissions
         )

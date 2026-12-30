@@ -64,8 +64,8 @@
 
 - Every gesture and action has its own feedback: drawing, closing the loop,
   resizing, reaching a limit, buttons, switches, success and failure.
-- It uses the effects of the system, so it needs no vibration permission and
-  follows the touch feedback setting of the phone.
+- It uses the effects of the system and follows the touch feedback setting of the
+  phone.
 
 ### Text recognition
 
@@ -223,3 +223,20 @@
 - No new library. ONNX Runtime stays at 1.28.0: since 1.29 it contains a telemetry
   client for Android, which the manifest now keeps out of the app in any case.
 - Tests check the permissions, the image provider and the telemetry of the libraries.
+
+### Softer haptics
+
+- Drawing, resizing or moving the selected area and dragging the bar of the live
+  translation are one soft and continuous vibration instead of a burst of ticks. It
+  fades when the finger stops and follows the touch feedback setting of the phone.
+- Added the VIBRATE permission, because the system effects are only single ticks. Android
+  grants it without asking, and it gives access to no data.
+- Phones that cannot control the strength of the vibration use ticks, rarer than before
+  while resizing.
+- Selecting text in a hurry no longer buzzes at every letter.
+- New effects: the start and the end of the lists, the limits of the live translation bar,
+  its errors, and dismissing a dialog.
+
+### Fixes
+
+- The bar of the live translation was more than twice as tall as it should be.

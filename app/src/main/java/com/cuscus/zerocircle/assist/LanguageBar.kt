@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cuscus.zerocircle.R
+import com.cuscus.zerocircle.haptics.ScrollEdgeHaptics
 import com.cuscus.zerocircle.haptics.rememberHaptics
 import com.cuscus.zerocircle.translate.Direction
 import java.util.Locale
@@ -128,7 +130,10 @@ private fun LanguageButton(
 
 @Composable
 private fun LanguageList(choices: List<String?>, current: String?, onChoose: (String?) -> Unit) {
+    val list = rememberLazyListState()
+    ScrollEdgeHaptics(list)
     LazyColumn(
+        state = list,
         modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
     ) {

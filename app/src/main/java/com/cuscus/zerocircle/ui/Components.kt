@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cuscus.zerocircle.R
+import com.cuscus.zerocircle.haptics.ScrollEdgeHaptics
 import com.cuscus.zerocircle.haptics.rememberHaptics
 
 internal val MaxContentWidth = 600.dp
@@ -80,10 +81,12 @@ internal fun Page(
 /** Scrolling column that stays readable on wide screens. */
 @Composable
 internal fun PageColumn(padding: PaddingValues, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    ScrollEdgeHaptics(scroll)
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(padding),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

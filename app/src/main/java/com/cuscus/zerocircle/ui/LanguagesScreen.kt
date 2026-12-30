@@ -324,7 +324,10 @@ private fun InstalledLanguagePage(store: ModelStore, model: InstalledModel, onBa
     }
     if (isRemoving) {
         AlertDialog(
-            onDismissRequest = { isRemoving = false },
+            onDismissRequest = {
+                haptics.release()
+                isRemoving = false
+            },
             confirmButton = {
                 TextButton(
                     onClick = {

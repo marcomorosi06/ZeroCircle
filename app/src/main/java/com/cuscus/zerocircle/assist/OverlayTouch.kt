@@ -197,6 +197,7 @@ internal class OverlayTouch(
         val distance = (point - finger).getDistance()
         finger = point
         if (!isDragging || isAtWall || textDrag != null || heldWord != null) return
+        if (haptics.glide(distance)) return
         val grain = if (cropHandle == null) inkGrain else cropGrain
         if (grain.move(distance, timeMillis)) haptics.grain()
     }
@@ -246,7 +247,10 @@ internal class OverlayTouch(
         val move = point - grab
         val crop = dragCrop(startCrop, handle, move.x, move.y, bounds, sizes.minCrop)
         val isBlocked = isCropBlocked(startCrop, handle, move.x, move.y, crop)
-        if (isBlocked && !isAtWall) haptics.wall()
+        if (isBlocked && !isAtWall) {
+            haptics.glideEnd()
+            haptics.wall()
+        }
         isAtWall = isBlocked
         screen.region = crop
     }
@@ -256,6 +260,7 @@ internal class OverlayTouch(
         isInking = false
         isDragging = false
         magnified = null
+        haptics.glideEnd()
         when (result) {
             TouchResult.DRAWN -> if (wasDrawing) finishStroke() else haptics.release()
             TouchResult.TAPPED -> tap(finger + origin)

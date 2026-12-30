@@ -20,6 +20,7 @@ import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.cuscus.zerocircle.R
 import com.cuscus.zerocircle.haptics.rememberHaptics
 import com.cuscus.zerocircle.translate.TranslateFailure
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.cuscus.zerocircle.assist.Box as ScreenBox
 
@@ -74,6 +76,7 @@ internal fun LiveControls(
     var lift by remember { mutableFloatStateOf(0f) }
     var barHeight by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(languages) { areLanguagesOpen = false }
+    LaunchedEffect(failure) { if (failure != null) haptics.failure() }
     Column(
         modifier = Modifier
             .align(Alignment.BottomCenter)
@@ -101,14 +104,30 @@ internal fun LiveControls(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { moved ->
                     val limit = (touch.bounds.height * MAX_LIFT - barHeight).coerceAtLeast(0f)
-                    lift = (lift - moved).coerceIn(0f, limit)
+                    val next = (lift - moved).coerceIn(0f, limit)
+                    if (next != lift) {
+                        haptics.glide(abs(next - lift))
+                        if (next == 0f || next == limit) {
+                            haptics.glideEnd()
+                            haptics.wall()
+                        }
+                    }
+                    lift = next
                 },
                 onDragStarted = { haptics.grab() },
-                onDragStopped = { haptics.release() }
+                onDragStopped = {
+                    haptics.glideEnd()
+                    haptics.release()
+                }
             ),
             colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
         ) {
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            // The toolbar measures its margins from the first touch target. Without one here it
+            // takes the width of this icon as a margin and becomes more than twice as tall.
+            Box(
+                modifier = Modifier.minimumInteractiveComponentSize().size(48.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 if (state.isWorking || state.isMoving) LiveIndicator(isCalm)
                 else Icon(painterResource(R.drawable.ic_scroll), contentDescription = null)
             }

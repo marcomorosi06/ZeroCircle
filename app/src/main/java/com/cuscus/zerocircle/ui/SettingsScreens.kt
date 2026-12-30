@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.cuscus.zerocircle.R
 import com.cuscus.zerocircle.data.AppPrefs
 import com.cuscus.zerocircle.data.PrivacyFacts
+import com.cuscus.zerocircle.haptics.ScrollEdgeHaptics
 import com.cuscus.zerocircle.haptics.rememberHaptics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -131,7 +133,10 @@ internal fun LicensesScreen(onBack: () -> Unit) {
         }
     }
     Page(title = stringResource(R.string.licenses_title), onBack = onBack) { padding ->
+        val list = rememberLazyListState()
+        ScrollEdgeHaptics(list)
         LazyColumn(
+            state = list,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),

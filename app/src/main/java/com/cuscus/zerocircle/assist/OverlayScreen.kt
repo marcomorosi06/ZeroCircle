@@ -54,9 +54,12 @@ private const val READING_SCRIM_ALPHA = 0.08f
 private val TAP_REACH = 12.dp
 private val MIN_CROP = 48.dp
 
-/** Distance between two haptic ticks. Resizing is finer than drawing. */
+/** Distance between two haptic ticks, only for motors without a continuous vibration. */
 private val INK_GRAIN = 18.dp
-private val CROP_GRAIN = 10.dp
+private val CROP_GRAIN = 32.dp
+
+/** Resizing lasts longer than drawing: rare ticks are softer to the hand. */
+private const val CROP_GAP_MILLIS = 140L
 private val INK_STEP = 2.5.dp
 
 /** How far from a border or a handle a finger can still grab it. */
@@ -89,7 +92,7 @@ internal fun OverlayScreen(
                     inkStep = INK_STEP.toPx()
                 ),
                 inkGrain = GrainPacer(INK_GRAIN.toPx()),
-                cropGrain = GrainPacer(CROP_GRAIN.toPx()),
+                cropGrain = GrainPacer(CROP_GRAIN.toPx(), CROP_GAP_MILLIS),
                 onReadFirst = actions::readFirst
             )
         }

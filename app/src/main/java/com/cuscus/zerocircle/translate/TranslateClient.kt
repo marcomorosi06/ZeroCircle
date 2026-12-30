@@ -29,10 +29,13 @@ internal sealed interface Translated {
 internal class TranslateClient(context: Context) {
     private val context = context.applicationContext
     private var connection: Connection? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val closeIdle = Runnable { close() }
 
     /** Starts the isolated process, so it is ready for the first request. */
     fun open() {
         connect()
+        closeLater()
     }
 
     /** @param folder where the files of the model are, with their standard names. */
@@ -43,6 +46,7 @@ internal class TranslateClient(context: Context) {
         target: String
     ): Translated {
         val current = connect()
+        handler.removeCallbacks(closeIdle)
         val answer = CompletableDeferred<Translated>()
         current.waiting += answer
         try {
@@ -55,11 +59,19 @@ internal class TranslateClient(context: Context) {
             current.waiting -= answer
             // A process that ended or hangs is of no use to the next request.
             if (connection === current && (!answer.isCompleted || current.isBroken)) close()
+            if (current.waiting.isEmpty()) closeLater()
         }
+    }
+
+    /** A model takes hundreds of megabytes: they go back to the phone when nobody uses it. */
+    private fun closeLater() {
+        handler.removeCallbacks(closeIdle)
+        if (connection != null) handler.postDelayed(closeIdle, IDLE_MILLIS)
     }
 
     /** Ends the isolated process and frees its memory. */
     fun close() {
+        handler.removeCallbacks(closeIdle)
         connection?.let {
             it.fail()
             context.unbindService(it)
@@ -151,5 +163,6 @@ internal class TranslateClient(context: Context) {
 
     private companion object {
         const val TIMEOUT_MILLIS = 120_000L
+        const val IDLE_MILLIS = 60_000L
     }
 }

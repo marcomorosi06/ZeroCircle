@@ -214,7 +214,7 @@ internal class ZeroSession(context: Context) :
         screen.id++
         // Without this flag Android never calls onHandleScreenshot, not even with null.
         screen.imageBlocked = showFlags and SHOW_WITH_SCREENSHOT == 0
-        ocr.open()
+        if (!screen.imageBlocked) ocr.open()
         val disabled = userDisabledShowContext
         prefs.updateScreenAccess(
             ScreenAccess(
@@ -229,7 +229,10 @@ internal class ZeroSession(context: Context) :
         screen.bitmap = screenshot
         screen.image = screenshot?.asImageBitmap()
         screen.imageBlocked = screenshot == null
-        if (screenshot == null) return
+        if (screenshot == null) {
+            ocr.close()
+            return
+        }
         screen.isReading = true
         readingJob = lifecycleScope.launch {
             val scale = displayWidth(context) / screenshot.width
@@ -242,6 +245,8 @@ internal class ZeroSession(context: Context) :
                 is OcrResult.Failed -> screen.readError = result.code
             }
             screen.isReading = false
+            // The screen is read once: its models would only take memory from the translation.
+            ocr.close()
             prepareTranslation()
         }.also { readJobs += it }
     }

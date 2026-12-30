@@ -160,3 +160,9 @@
 - The parts of a model load together, and they start before the button is touched
   when the screen is in another language.
 - The vocabulary of a model is read several times faster.
+
+### Less memory and battery
+
+- The text recognition ends as soon as the screen is read, before a translation.
+- The model is not loaded early with the battery saver, or on phones with little
+  memory. It is freed after a minute without translations.

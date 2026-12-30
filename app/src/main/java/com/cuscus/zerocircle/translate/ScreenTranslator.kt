@@ -1,7 +1,9 @@
 package com.cuscus.zerocircle.translate
 
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.PowerManager
 import com.cuscus.zerocircle.assist.Word
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,7 +14,7 @@ internal data class Direction(val from: String?, val to: String)
 internal enum class TranslateProblem { NO_LANGUAGES, NO_ROUTE, NOT_WORKING }
 
 /** Translates a screen paragraph by paragraph, giving each one as soon as it is ready. */
-internal class ScreenTranslator(context: Context, private val store: ModelStore) {
+internal class ScreenTranslator(private val context: Context, private val store: ModelStore) {
     private val client = TranslateClient(context)
 
     private val abilities: List<TranslationAbility> get() = store.models.map { it.ability }
@@ -52,9 +54,14 @@ internal class ScreenTranslator(context: Context, private val store: ModelStore)
         return target?.let { Direction(source, it) }
     }
 
+    /** Working in advance can be useless, so it must not cost what the phone has little of. */
+    private fun canPrepare(): Boolean =
+        !context.getSystemService(PowerManager::class.java).isPowerSaveMode &&
+            !context.getSystemService(ActivityManager::class.java).isLowRamDevice
+
     /** Loads the first model that these texts need, unless they are already understood. */
     suspend fun prepare(texts: List<String>, wanted: List<String>) {
-        if (store.models.isEmpty() || texts.isEmpty()) return
+        if (store.models.isEmpty() || texts.isEmpty() || !canPrepare()) return
         // This alone costs little memory, and it is a good part of the wait.
         client.open()
         val known = sources().filterNotNull().toSet()

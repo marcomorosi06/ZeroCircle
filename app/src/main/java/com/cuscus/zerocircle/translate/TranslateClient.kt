@@ -12,8 +12,10 @@ import android.os.Message
 import android.os.Messenger
 import android.os.ParcelFileDescriptor
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -49,16 +51,22 @@ internal class TranslateClient(context: Context) {
         handler.removeCallbacks(closeIdle)
         val answer = CompletableDeferred<Translated>()
         current.waiting += answer
+        val number = ++lastNumber
+        var isAnswered = false
         try {
-            return withTimeoutOrNull(TIMEOUT_MILLIS) {
+            val result = withTimeoutOrNull(TIMEOUT_MILLIS) {
                 val service = current.service.await() ?: return@withTimeoutOrNull null
-                send(service, id, folder, texts, target, answer)
+                send(service, number, id, folder, texts, target, answer)
                 answer.await()
-            } ?: Translated.Failed(if (current.isBroken) "CRASH" else "TIMEOUT")
+            }
+            isAnswered = true
+            // A process that ended or hangs is of no use to the next request.
+            if (connection === current && (result == null || current.isBroken)) close()
+            return result ?: Translated.Failed(if (current.isBroken) "CRASH" else "TIMEOUT")
         } finally {
             current.waiting -= answer
-            // A process that ended or hangs is of no use to the next request.
-            if (connection === current && (!answer.isCompleted || current.isBroken)) close()
+            // The model stays loaded: only this request is not needed any more.
+            if (!isAnswered) current.stop(number)
             if (current.waiting.isEmpty()) closeLater()
         }
     }
@@ -87,6 +95,7 @@ internal class TranslateClient(context: Context) {
 
     private suspend fun send(
         service: Messenger,
+        number: Int,
         id: String,
         folder: File,
         texts: List<String>,
@@ -111,6 +120,7 @@ internal class TranslateClient(context: Context) {
             }
             service.send(
                 Message.obtain(null, TranslateService.TRANSLATE).apply {
+                    arg1 = number
                     data = request
                     replyTo = Messenger(
                         Handler(Looper.getMainLooper()) { reply ->
@@ -120,6 +130,8 @@ internal class TranslateClient(context: Context) {
                     )
                 }
             )
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
             answer.complete(Translated.Failed(error.javaClass.simpleName))
         } finally {
@@ -150,6 +162,17 @@ internal class TranslateClient(context: Context) {
             waiting.forEach { it.complete(Translated.Failed("CRASH")) }
         }
 
+        /** Tells the process not to finish a request, when it is there to listen. */
+        @OptIn(ExperimentalCoroutinesApi::class)
+        fun stop(number: Int) {
+            if (!service.isCompleted) return
+            runCatching {
+                service.getCompleted()?.send(
+                    Message.obtain(null, TranslateService.STOP).apply { arg1 = number }
+                )
+            }
+        }
+
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             service.complete(Messenger(binder))
         }
@@ -164,5 +187,8 @@ internal class TranslateClient(context: Context) {
     private companion object {
         const val TIMEOUT_MILLIS = 120_000L
         const val IDLE_MILLIS = 60_000L
+
+        /** Shared by all the clients, because the process that answers is only one. */
+        var lastNumber = 0
     }
 }

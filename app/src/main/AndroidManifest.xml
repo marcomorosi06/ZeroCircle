@@ -76,6 +76,25 @@
             </intent-filter>
         </service>
 
+        <!--
+            Gives a copied or shared piece of the screen to the app chosen by the user, from
+            memory. Closed to all the others: Android opens it only for that app and image.
+        -->
+        <provider
+            android:name=".data.ClipImages"
+            android:authorities="${applicationId}.clip"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!--
+            ONNX Runtime 1.28 has nothing like this. Since 1.29 it starts a telemetry client by
+            itself: even if the library is updated, it stays out of the app.
+        -->
+        <provider
+            android:name="ai.onnxruntime.TelemetryInitializer"
+            tools:ignore="MissingClass"
+            tools:node="remove" />
+
         <!-- Reads text in a separate process without permissions, network or files. -->
         <service
             android:name=".ocr.OcrService"

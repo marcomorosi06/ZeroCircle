@@ -32,8 +32,12 @@ fun isAssistantSupported(context: Context): Boolean =
 fun isDefaultAssistant(context: Context): Boolean =
     context.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
 
-/** Android has no dialog to request this role: the user must choose it in settings. */
-fun openAssistantSettings(context: Context) {
+/**
+ * Android has no dialog to request this role: the user must choose it in settings.
+ *
+ * @param flags how to open them. Outside of a page, a new task is needed.
+ */
+fun openAssistantSettings(context: Context, flags: Int = 0) {
     val actions = listOf(
         Settings.ACTION_VOICE_INPUT_SETTINGS,
         Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
@@ -41,7 +45,7 @@ fun openAssistantSettings(context: Context) {
     )
     for (action in actions) {
         try {
-            context.startActivity(Intent(action))
+            context.startActivity(Intent(action).addFlags(flags))
             return
         } catch (_: ActivityNotFoundException) {
             // Not every system has every screen: try the next, more general one.

@@ -4,14 +4,17 @@ import android.graphics.Bitmap
 
 private const val SAMPLES_PER_SIDE = 64
 
+/** The kind of image that Android gave. */
+internal fun imageSource(source: Bitmap): String =
+    "Image ${source.width}x${source.height} ${source.config}, ${source.colorSpace?.name}"
+
 /**
  * Describes an image with a few numbers, to understand why nothing was read in it. An
  * empty or transparent image is recognized, but its content cannot be guessed.
  *
- * @param source the image as Android gave it.
- * @param copy the same image in ordinary memory, as the models receive it.
+ * @param copy the image in ordinary memory, as the models receive it.
  */
-internal fun imageFacts(source: Bitmap, copy: Bitmap): String {
+internal fun imageFacts(copy: Bitmap): String {
     var darkest = 255
     var brightest = 0
     var leastOpaque = 255
@@ -29,6 +32,5 @@ internal fun imageFacts(source: Bitmap, copy: Bitmap): String {
             mostOpaque = maxOf(mostOpaque, alpha)
         }
     }
-    return "Image ${source.width}x${source.height} ${source.config}, ${source.colorSpace?.name}\n" +
-        "Light $darkest-$brightest, opacity $leastOpaque-$mostOpaque"
+    return "Light $darkest-$brightest, opacity $leastOpaque-$mostOpaque"
 }

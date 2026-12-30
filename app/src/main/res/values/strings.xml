@@ -30,7 +30,7 @@
 
     <!-- Practice -->
     <string name="practice_title">Try it</string>
-    <string name="practice_text">Press Start, then circle or tap one of these lines. You can also use the assistant gesture of your phone.</string>
+    <string name="practice_text">Press Start, then hold one of these lines or circle them. You can also use the assistant gesture of your phone.</string>
     <string name="practice_sample_1">Dinner at the old lighthouse, 8 pm</string>
     <string name="practice_sample_2">Bring the blue umbrella</string>
     <string name="practice_sample_3">The cat has already eaten</string>
@@ -50,17 +50,24 @@
     <string name="status_ready_title">Ready to circle</string>
     <string name="status_ready_text">Use the assistant gesture of your phone in any app. It is often a swipe from a bottom corner.</string>
 
-    <!-- Home: capabilities -->
-    <string name="capabilities_title">What it can do</string>
-    <string name="capability_text">Select text on screen</string>
-    <string name="capability_image_text">Read text in images</string>
-    <string name="capability_translate">Translate on screen</string>
-    <string name="capability_objects">Select objects</string>
-    <string name="capability_ready">Ready</string>
-    <string name="capability_not_tried">Not tried yet</string>
-    <string name="capability_needs_setup">Needs setup</string>
-    <string name="capability_unsupported">Not supported here</string>
-    <string name="capability_later">Not available yet</string>
+    <!-- Home: gestures -->
+    <string name="gestures_title">Over any app</string>
+    <string name="gesture_circle">Circle</string>
+    <string name="gesture_circle_text">Cut out a part of the screen to save, copy or share it</string>
+    <string name="gesture_highlight">Highlight</string>
+    <string name="gesture_highlight_text">Select the text under your finger, also inside images</string>
+    <string name="gesture_hold">Tap or hold</string>
+    <string name="gesture_hold_text">Select a word, then drag its ends letter by letter</string>
+
+    <!-- Home: translation -->
+    <string name="translate_screen">Translate the screen</string>
+    <string name="translate_screen_text">In the place of the original text, or only what you select</string>
+    <string name="translate_live_text">Go on using the app while it stays translated. Android flashes the border of the screen each time ZeroCircle looks at it.</string>
+    <string name="translate_no_languages">None yet. Add one to translate.</string>
+    <plurals name="translate_languages">
+        <item quantity="one">%1$d model ready</item>
+        <item quantity="other">%1$d models ready</item>
+    </plurals>
 
     <!-- Home: privacy -->
     <string name="privacy_title">Privacy</string>
@@ -71,7 +78,9 @@
     <string name="privacy_backup_off">Off</string>
     <string name="privacy_backup_on">On. This is not an official build.</string>
     <string name="privacy_screen">Screen content</string>
-    <string name="privacy_screen_value">Forgotten when you close the overlay, unless you save it</string>
+    <string name="privacy_screen_value">Only in memory, and forgotten when you close the overlay unless you save it</string>
+    <string name="privacy_protected">Apps that hide their screen</string>
+    <string name="privacy_protected_value">Respected. ZeroCircle says so and sees nothing.</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -124,31 +133,47 @@
 
     <!-- Overlay -->
     <string name="overlay_open_failed">Android did not open the assistant. Check the assistant settings.</string>
+    <string name="overlay_hint">Circle anything. Tap, hold or highlight a text.</string>
+    <string name="overlay_reading">Reading the text on the screen</string>
     <string name="overlay_no_words">No text found. You can still circle something to save it.</string>
+    <string name="overlay_text_only">There is no image of this screen, but you can select its text.</string>
+    <string name="overlay_read_failed">Text in images could not be read. Code: %1$s</string>
     <string name="overlay_copy_details">Copy details</string>
-    <string name="overlay_hint">Circle anything, or tap a text.</string>
-    <string name="overlay_no_text">No readable text found here.</string>
-    <string name="overlay_image_blocked">This screen cannot be captured. The app or your assistant settings may block it.</string>
+    <string name="overlay_close">Close</string>
+
+    <!-- Overlay: selection -->
+    <string name="overlay_copy">Copy</string>
+    <string name="overlay_share">Share</string>
+    <string name="overlay_select_all">Select all text</string>
+    <string name="overlay_as_image">Select as an image</string>
+    <string name="overlay_as_text">Select the text</string>
+    <string name="overlay_save">Save</string>
+    <string name="overlay_copy_image">Copy image</string>
+    <string name="overlay_share_image">Share image</string>
+    <string name="overlay_saved">Saved with your screenshots</string>
+    <string name="overlay_save_failed">Could not save the image</string>
+
+    <!-- Overlay: translation -->
     <string name="overlay_translate">Translate</string>
     <string name="overlay_show_original">Show original</string>
+    <string name="overlay_close_translation">Close translation</string>
     <string name="overlay_add_language">Add a language</string>
     <string name="overlay_from">From %1$s</string>
     <string name="overlay_to">To %1$s</string>
-    <string name="overlay_other_language">another language</string>
-    <string name="overlay_translating">Translating on your phone</string>
-    <string name="overlay_translated">Translated. Tap a text to copy it.</string>
+    <string name="overlay_other_language">Another language</string>
     <string name="overlay_nothing_translated">There was nothing to translate.</string>
     <string name="overlay_no_languages">Add a language to translate the screen. It stays on your phone.</string>
     <string name="overlay_no_route">Your languages cannot translate this text. Add another one.</string>
     <string name="overlay_translate_failed">Not translated. Code: %1$s</string>
-    <string name="overlay_copy">Copy</string>
-    <string name="overlay_share">Share</string>
-    <string name="overlay_reading">Reading the text on the screen</string>
-    <string name="overlay_read_failed">Text in images could not be read. Code: %1$s</string>
-    <string name="overlay_adjust">Drag the corners to adjust, or the center to move.</string>
-    <string name="overlay_save">Save</string>
-    <string name="overlay_saved">Saved with your screenshots</string>
-    <string name="overlay_save_failed">Could not save the image</string>
-    <string name="overlay_select_all">Select all text</string>
-    <string name="overlay_close">Close</string>
+    <string name="overlay_live">Scroll and translate</string>
+    <string name="overlay_live_working">Translating as you scroll</string>
+    <string name="overlay_live_stop">Stop translating</string>
+
+    <!-- Overlay: nothing to see -->
+    <string name="blocked_protected_title">This app hides its screen</string>
+    <string name="blocked_protected_text">It asked Android not to let anyone capture it, as banks and private tabs do. ZeroCircle cannot see it and does not try to.</string>
+    <string name="blocked_access_title">ZeroCircle cannot see the screen</string>
+    <string name="blocked_access_text">Android needs both permissions together. Turn on the text and the screenshot in the assistant settings.</string>
+    <string name="blocked_other_title">There is no image of this screen</string>
+    <string name="blocked_other_text">Android did not give it. A work profile, a private space or a rule of your organization can block it.</string>
 </resources>

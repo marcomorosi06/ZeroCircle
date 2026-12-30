@@ -1,22 +1,33 @@
 package com.cuscus.zerocircle.ocr
 
+import com.cuscus.zerocircle.assist.Box
+import com.cuscus.zerocircle.assist.Edges
 import kotlin.math.ceil
 
-/** A word and the horizontal space that it takes, in image pixels. */
-data class ReadWord(val text: String, val left: Float, val right: Float)
+/**
+ * A word and the horizontal space that it takes, in image pixels.
+ *
+ * @param edges position of each letter, or null before looking at the pixels.
+ */
+data class ReadWord(val text: String, val left: Float, val right: Float, val edges: Edges? = null)
+
+/** @param shapes where the words seem to be, even when they could not be read. */
+internal class ReadLine(val words: List<ReadWord>, val shapes: List<Box>)
 
 /**
  * Reads one line of text at a time.
  *
  * @param characters what each output class of the model means, without the blank class.
  */
-class TextRecognizer(private val characters: List<String>) {
+internal class TextRecognizer(private val characters: List<String>) {
 
-    fun read(models: OcrModels, area: LineArea): List<ReadWord> {
+    fun read(models: OcrModels, area: LineArea): ReadLine {
         val width = ceil(HEIGHT.toFloat() * area.width / area.height).toInt()
             .coerceIn(MIN_WIDTH, MAX_WIDTH)
         val steps = models.readLine(area, width, HEIGHT)
-        return decode(steps, area.left.toFloat(), area.width.toFloat())
+        val words = decode(steps, area.left.toFloat(), area.width.toFloat())
+        val ink = InkLine(area, models.brightness)
+        return ReadLine(ink.refine(words), ink.shapes())
     }
 
     /**

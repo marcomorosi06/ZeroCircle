@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.ParcelFileDescriptor
@@ -17,6 +18,7 @@ import androidx.core.os.BundleCompat
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.FutureTask
 import org.json.JSONObject
 
@@ -33,16 +35,36 @@ class TranslateService : Service() {
     private var loadedId: String? = null
     private var loaded: OpusTranslator? = null
 
+    /** Requests that are not needed any more. */
+    private val stopped: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
     override fun onCreate() {
         super.onCreate()
         thread.start()
-        val handler = Handler(thread.looper) { message ->
-            if (message.what == TRANSLATE) answer(message)
-            true
-        }
+        val worker = Handler(thread.looper)
         // Loads the native library at once. If it fails, the first request says why.
-        handler.post { runCatching { OrtEnvironment.getEnvironment() } }
-        messenger = Messenger(handler)
+        worker.post { runCatching { OrtEnvironment.getEnvironment().setTelemetry(false) } }
+        // Requests are received on another thread, so they can stop a translation in progress.
+        messenger = Messenger(
+            Handler(Looper.getMainLooper()) { message ->
+                receive(message, worker)
+                true
+            }
+        )
+    }
+
+    private fun receive(message: Message, worker: Handler) {
+        val number = message.arg1
+        when (message.what) {
+            TRANSLATE -> {
+                // Android reuses the message after this method: what it contains is taken now.
+                val data = message.data
+                val client = message.replyTo ?: return
+                worker.post { answer(number, data, client) }
+            }
+
+            STOP -> stopped += number
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder = messenger.binder
@@ -53,9 +75,9 @@ class TranslateService : Service() {
         Process.killProcess(Process.myPid())
     }
 
-    private fun answer(request: Message) {
+    private fun answer(number: Int, request: Bundle, client: Messenger) {
         val reply = try {
-            Message.obtain(null, DONE).apply { data = translate(request.data) }
+            Message.obtain(null, DONE).apply { data = translate(number, request) }
         } catch (error: Exception) {
             failure(error)
         } catch (error: OutOfMemoryError) {
@@ -63,8 +85,9 @@ class TranslateService : Service() {
         } catch (error: LinkageError) {
             failure(error)
         }
+        stopped -= number
         try {
-            request.replyTo.send(reply)
+            client.send(reply)
         } catch (_: RemoteException) {
             // Nobody waits for it any more.
         }
@@ -79,12 +102,19 @@ class TranslateService : Service() {
         }
     }
 
-    private fun translate(data: Bundle): Bundle {
+    private fun translate(number: Int, data: Bundle): Bundle {
+        // The model is prepared in any case, because the next request will use it.
         val translator = translator(data)
         val target = data.getString(KEY_TARGET).orEmpty()
         val texts = data.getStringArray(KEY_TEXTS).orEmpty()
         return Bundle().apply {
-            putStringArray(KEY_TEXTS, Array(texts.size) { translator.translate(texts[it], target) })
+            putStringArray(
+                KEY_TEXTS,
+                Array(texts.size) { index ->
+                    // Nobody reads the answer of a request that was stopped.
+                    if (number in stopped) "" else translator.translate(texts[index], target)
+                }
+            )
             putStringArray(KEY_TARGETS, translator.targets.toTypedArray())
         }
     }
@@ -156,8 +186,9 @@ class TranslateService : Service() {
         private const val MAX_TOKENS = 1_000_000
         private const val MAX_TEXT_FILE = 32 * 1024 * 1024
         const val TRANSLATE = 1
-        const val DONE = 2
-        const val FAILED = 3
+        const val STOP = 2
+        const val DONE = 3
+        const val FAILED = 4
         const val KEY_MODEL = "model"
         const val KEY_TARGET = "target"
         const val KEY_TARGETS = "targets"

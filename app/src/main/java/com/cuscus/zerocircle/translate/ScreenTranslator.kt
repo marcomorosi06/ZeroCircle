@@ -13,9 +13,13 @@ internal data class Direction(val from: String?, val to: String)
 
 internal enum class TranslateProblem { NO_LANGUAGES, NO_ROUTE, NOT_WORKING }
 
+/** What went wrong. The code is technical and never contains text from the screen. */
+internal data class TranslateFailure(val problem: TranslateProblem, val code: String = "")
+
 /** Translates a screen paragraph by paragraph, giving each one as soon as it is ready. */
 internal class ScreenTranslator(private val context: Context, private val store: ModelStore) {
     private val client = TranslateClient(context)
+    private val memory = TranslationMemory()
 
     private val abilities: List<TranslationAbility> get() = store.models.map { it.ability }
 
@@ -54,6 +58,19 @@ internal class ScreenTranslator(private val context: Context, private val store:
         return target?.let { Direction(source, it) }
     }
 
+    /**
+     * The languages for another page, when the user goes on with the same translation: the
+     * language to write never changes by itself.
+     *
+     * @return null when the page is already in that language.
+     */
+    fun nextDirection(texts: List<String>, before: Direction): Direction? {
+        val known = sources().filterNotNull().toSet()
+        val source = LanguageGuess.guess(texts, known + before.to)?.language ?: before.from
+        if (source == before.to) return null
+        return possible(Direction(source, before.to))
+    }
+
     /** Working in advance can be useless, so it must not cost what the phone has little of. */
     private fun canPrepare(): Boolean =
         !context.getSystemService(PowerManager::class.java).isPowerSaveMode &&
@@ -68,53 +85,121 @@ internal class ScreenTranslator(private val context: Context, private val store:
         val guess = LanguageGuess.guess(texts, known + wanted) ?: return
         if (guess.language in wanted || guess.language !in known) return
         val direction = direction(texts, wanted) ?: return
-        val step = TranslationRoute.plan(abilities, direction.from, direction.to)?.firstOrNull() ?: return
+        val step = route(direction)?.firstOrNull() ?: return
         val model = store.models.firstOrNull { it.id == step.model } ?: return
         client.translate(model.id, store.folder(model), emptyList(), step.to)
     }
 
     /**
+     * Translates the paragraphs of a screen. Those that are already known come first and all
+     * together, then the others from top to bottom.
+     *
      * @param onProgress how much is done, from 0 to 1.
-     * @return what went wrong, with a technical detail, or null.
+     * @return what went wrong, or null.
      */
     suspend fun translate(
         paragraphs: List<Paragraph>,
         image: PixelSource,
         direction: Direction,
         onProgress: (Float) -> Unit,
-        onText: (PaintedText) -> Unit
-    ): Pair<TranslateProblem, String>? {
-        val steps = TranslationRoute.plan(abilities, direction.from, direction.to)
-        if (steps.isNullOrEmpty()) return TranslateProblem.NO_ROUTE to ""
-        val pending = paragraphs.filter { isTranslatable(it.text) && !isAlready(it.text, direction) }
-        val prepared = pending.map { PreparedText(it.text) }
-        val current = prepared.map { it.sentences }.toMutableList()
+        onTexts: (List<PaintedText>) -> Unit
+    ): TranslateFailure? {
+        val steps = route(direction)
+        if (steps.isNullOrEmpty()) return TranslateFailure(TranslateProblem.NO_ROUTE)
+        val texts = paragraphs
+            .filter { isTranslatable(it.text) && !isAlready(it.text, direction) }
+            .map { it to PreparedText(it.text) }
+        val (known, unknown) = texts.partition { (_, text) -> recall(text.sentences, steps) != null }
+        onTexts(
+            known.mapNotNull { (paragraph, text) ->
+                painted(paragraph, text, recall(text.sentences, steps).orEmpty(), image)
+            }
+        )
+        val current = unknown.map { it.second.sentences }.toMutableList()
         steps.forEachIndexed { step, way ->
-            val model = store.models.firstOrNull { it.id == way.model }
-                ?: return TranslateProblem.NO_ROUTE to ""
-            pending.forEachIndexed { index, paragraph ->
-                val result = client.translate(model.id, store.folder(model), current[index], way.to)
-                if (result is Translated.Failed) return TranslateProblem.NOT_WORKING to result.code
+            unknown.forEachIndexed { index, (paragraph, text) ->
+                val result = run(way, current[index])
+                if (result is Translated.Failed) {
+                    return TranslateFailure(TranslateProblem.NOT_WORKING, result.code)
+                }
                 current[index] = (result as Translated.Done).texts
                 if (step == steps.lastIndex) {
-                    val text = prepared[index].restore(current[index])
-                    // Names and numbers stay as they are, with their own look.
-                    if (text.isNotEmpty() && !text.equals(paragraph.text, ignoreCase = true)) {
-                        onText(withContext(Dispatchers.Default) { paint(paragraph, text, image) })
-                    }
+                    painted(paragraph, text, current[index], image)?.let { onTexts(listOf(it)) }
                 }
-                val done = step * pending.size + index + 1
-                onProgress(done.toFloat() / (steps.size * pending.size))
+                val done = step * unknown.size + index + 1
+                onProgress(done.toFloat() / (steps.size * unknown.size))
             }
         }
         return null
     }
 
-    /** Ends the isolated process, which frees a lot of memory. */
-    fun close() = client.close()
+    /** Translates a selected text, keeping its lines. The answer is the text or a failure. */
+    suspend fun translate(text: String, direction: Direction): Pair<String, TranslateFailure?> {
+        val steps = route(direction)
+        if (steps.isNullOrEmpty()) return "" to TranslateFailure(TranslateProblem.NO_ROUTE)
+        val lines = text.lines().map { it.trim() }
+        val translated = lines.map { line ->
+            if (!isTranslatable(line)) return@map line
+            val prepared = PreparedText(line)
+            var current = prepared.sentences
+            for (way in steps) {
+                when (val result = run(way, current)) {
+                    is Translated.Done -> current = result.texts
+                    is Translated.Failed ->
+                        return "" to TranslateFailure(TranslateProblem.NOT_WORKING, result.code)
+                }
+            }
+            prepared.restore(current)
+        }
+        return translated.joinToString("\n") to null
+    }
 
-    private fun paint(paragraph: Paragraph, text: String, image: PixelSource): PaintedText =
-        PaintedText.of(paragraph, text, freeRoom(paragraph.box, paragraph.colors.background, image))
+    /** Ends the isolated process, which frees a lot of memory, and forgets every text. */
+    fun close() {
+        client.close()
+        memory.clear()
+    }
+
+    private fun route(direction: Direction): List<TranslationStep>? =
+        TranslationRoute.plan(abilities, direction.from, direction.to)
+
+    /** One model over some sentences. Only the new ones are really translated. */
+    private suspend fun run(way: TranslationStep, sentences: List<String>): Translated {
+        val missing = sentences.distinct().filter { memory.find(way.model, way.to, it) == null }
+        if (missing.isNotEmpty()) {
+            val model = store.models.firstOrNull { it.id == way.model }
+                ?: return Translated.Failed("MODEL")
+            when (val result = client.translate(model.id, store.folder(model), missing, way.to)) {
+                is Translated.Failed -> return result
+                is Translated.Done -> missing.zip(result.texts).forEach { (sentence, translation) ->
+                    memory.keep(way.model, way.to, sentence, translation)
+                }
+            }
+        }
+        val all = memory.findAll(way.model, way.to, sentences) ?: return Translated.Failed("ANSWER")
+        return Translated.Done(all, emptySet())
+    }
+
+    private fun recall(sentences: List<String>, steps: List<TranslationStep>): List<String>? {
+        var current = sentences
+        for (way in steps) current = memory.findAll(way.model, way.to, current) ?: return null
+        return current
+    }
+
+    private suspend fun painted(
+        paragraph: Paragraph,
+        text: PreparedText,
+        translated: List<String>,
+        image: PixelSource
+    ): PaintedText? {
+        val result = text.restore(translated)
+        // Names and numbers stay as they are, with their own look.
+        if (result.isEmpty() || result.equals(paragraph.text, ignoreCase = true)) return null
+        return withContext(Dispatchers.Default) {
+            val room = freeRoom(paragraph.box, paragraph.colors.background, image)
+            PaintedText.of(paragraph, result, room)
+        }
+    }
 
     /** On mixed screens some texts are in the wanted language from the beginning. */
     private fun isAlready(text: String, direction: Direction): Boolean {
@@ -130,8 +215,8 @@ internal class BitmapPixels(private val bitmap: Bitmap, private val scale: Float
     override val height = (bitmap.height * scale).toInt()
 
     override fun at(x: Int, y: Int): Int = bitmap.getPixel(
-        (x / scale).toInt().coerceAtMost(bitmap.width - 1),
-        (y / scale).toInt().coerceAtMost(bitmap.height - 1)
+        (x / scale).toInt().coerceIn(0, bitmap.width - 1),
+        (y / scale).toInt().coerceIn(0, bitmap.height - 1)
     )
 }
 

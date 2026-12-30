@@ -30,15 +30,25 @@ internal class OcrEngine(private val assets: AssetManager) {
      * @param pixels a direct buffer, which the native code uses without copying it.
      * @param stride pixels of a row in memory, which can be more than [width].
      */
-    fun read(pixels: ByteBuffer, width: Int, height: Int, stride: Int): Reading {
-        val shape = longArrayOf(height.toLong(), stride.toLong(), BYTES_PER_PIXEL)
+    fun read(
+        pixels: ByteBuffer,
+        width: Int,
+        height: Int,
+        stride: Int,
+        progress: ReadingProgress
+    ): Reading {
+        val shape = longArrayOf(height.toLong(), stride.toLong(), BYTES_PER_PIXEL.toLong())
+        val brightness = Brightness { x, y ->
+            pixels.get((y * stride + x) * BYTES_PER_PIXEL + GREEN).toInt() and 0xFF
+        }
         return OnnxTensor.createTensor(environment, pixels, shape, OnnxJavaType.UINT8).use {
-            reader.read(Models(it, width, height))
+            reader.read(Models(it, brightness, width, height), progress)
         }
     }
 
     private inner class Models(
         private val pixels: OnnxTensor,
+        override val brightness: Brightness,
         override val imageWidth: Int,
         override val imageHeight: Int
     ) : OcrModels {
@@ -116,7 +126,8 @@ internal class OcrEngine(private val assets: AssetManager) {
     }
 
     private companion object {
-        const val BYTES_PER_PIXEL = 4L
+        const val BYTES_PER_PIXEL = 4
+        const val GREEN = 1
         const val COLORS = 3
 
         /** More threads would only wake the slow cores and use more battery. */

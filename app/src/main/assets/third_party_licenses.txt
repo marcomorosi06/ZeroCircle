@@ -6,9 +6,10 @@ AndroidX and Jetpack Compose libraries
 Copyright The Android Open Source Project
 https://github.com/androidx/androidx
 
-Material icons ("translate")
+Material Symbols (the icons of the app, except its launcher icon)
 Copyright Google LLC
 https://github.com/google/material-design-icons
+The tint was removed from the files, and nothing else was changed.
 
 Kotlin standard library and JetBrains annotations
 Copyright JetBrains s.r.o. and Kotlin Programming Language contributors

@@ -49,15 +49,6 @@ class ScreenTextTest {
     }
 
     @Test
-    fun tapsGrowFromWordToLineAndBack() {
-        val word = TextSelection(1, 1)
-        val line = word.grownAt(1, words)
-        assertEquals(TextSelection(0, 2), line)
-        assertEquals(TextSelection(2, 2), line.grownAt(2, words))
-        assertEquals(TextSelection(4, 4), line.grownAt(4, words))
-    }
-
-    @Test
     fun highlightHasOneBoxForEachLine() {
         assertEquals(
             listOf(Box(0f, 0f, 280f, 40f), Box(0f, 50f, 180f, 90f)),
@@ -66,13 +57,29 @@ class ScreenTextTest {
     }
 
     @Test
-    fun appTextIsUsedWithoutAnImage() {
-        val blocks = listOf(
-            TextBlock("Body", Box(0f, 30f, 100f, 200f)),
-            TextBlock("Title", Box(0f, 0f, 100f, 20f)),
-            TextBlock("Title", Box(0f, 0f, 200f, 25f)),
-            TextBlock("Unplaced", Box(0f, 0f, 0f, 0f))
+    fun lettersHaveTheirOwnPlace() {
+        val word = Word("abcd", Box(100f, 0f, 180f, 40f), 0)
+        assertEquals(120f, word.edge(1), 0.01f)
+        assertEquals(0, word.offsetAt(90f))
+        assertEquals(2, word.offsetAt(141f))
+        assertEquals(4, word.offsetAt(500f))
+        val exact = word.copy(edges = Edges(floatArrayOf(100f, 105f, 110f, 170f, 180f)))
+        assertEquals(2, exact.offsetAt(125f))
+        assertEquals(3, exact.offsetAt(145f))
+    }
+
+    @Test
+    fun aSymbolIsNeverCutInTwo() {
+        val word = Word("a\uD83D\uDE00b", Box(0f, 0f, 80f, 40f), 0)
+        assertEquals(setOf(0, 1, 3, 4), (0..80).map { word.offsetAt(it.toFloat()) }.toSet())
+    }
+
+    @Test
+    fun wordsWithoutSpacesStayTogether() {
+        val words = listOf(
+            Word("\u4F60\u597D", Box(0f, 0f, 40f, 20f), 0),
+            Word("\u4E16\u754C", Box(40f, 0f, 80f, 20f), 0, isGlued = true)
         )
-        assertEquals("Title\nBody", joinWords(wordsFromBlocks(blocks)))
+        assertEquals("\u4F60\u597D\u4E16\u754C", joinWords(words))
     }
 }

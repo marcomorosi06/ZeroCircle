@@ -3,10 +3,10 @@ package com.cuscus.zerocircle.ocr
 import kotlin.math.roundToInt
 
 /** @param peak the highest probability of text in the image, from 0 to 1. */
-class DetectedText(val areas: List<LineArea>, val peak: Float)
+internal class DetectedText(val areas: List<LineArea>, val peak: Float)
 
 /** Finds the lines of text in an image. */
-class TextDetector {
+internal class TextDetector {
 
     fun detect(models: OcrModels): DetectedText {
         val imageWidth = models.imageWidth

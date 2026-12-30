@@ -2,6 +2,7 @@ package com.cuscus.zerocircle.translate
 
 import com.cuscus.zerocircle.assist.Box
 import com.cuscus.zerocircle.assist.Word
+import com.cuscus.zerocircle.assist.joinWords
 import com.cuscus.zerocircle.assist.lineBoxes
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -20,6 +21,8 @@ internal class Paragraph(
     val colors: TextColors
 ) {
     fun withTextSize(size: Float) = Paragraph(text, box, words, size, colors)
+
+    fun movedBy(dy: Float) = Paragraph(text, box.movedBy(0f, dy), words, textSize, colors)
 }
 
 /** A letter is this much of the height of the line around it. */
@@ -36,9 +39,9 @@ internal fun paragraphsOf(words: List<Word>, image: PixelSource): List<Paragraph
     }
     val paragraphs = open.map { lines ->
         val indices = lines.flatMap { it.words }
-        val text = lines.joinToString(" ") { line ->
-            line.words.joinToString(" ") { words[it].text }
-        }
+        // The languages without spaces do not have them between two lines either.
+        val lineBreak = if (indices.any { words[it].isGlued }) "" else " "
+        val text = joinWords(indices.map { words[it] }, lineBreak)
         val box = lineBoxes(indices.map { words[it].copy(line = 0) }).first()
         Paragraph(text, box, indices, textSize(text, lines, indices.size), lines.first().colors)
     }

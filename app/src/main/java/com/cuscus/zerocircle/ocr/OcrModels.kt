@@ -13,9 +13,12 @@ class TextMap(val values: FloatArray, val width: Int, val height: Int)
 class LineSteps(val characters: IntArray, val confidence: FloatArray)
 
 /** The trained models, already bound to one image. All the heavy work happens there. */
-interface OcrModels {
+internal interface OcrModels {
     val imageWidth: Int
     val imageHeight: Int
+
+    /** The pixels, to find the exact place of the letters. */
+    val brightness: Brightness
 
     /** @param width size given to the detector, a multiple of 32 like [height]. */
     fun findText(width: Int, height: Int): TextMap

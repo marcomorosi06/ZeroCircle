@@ -166,3 +166,60 @@
 - The text recognition ends as soon as the screen is read, before a translation.
 - The model is not loaded early with the battery saver, or on phones with little
   memory. It is freed after a minute without translations.
+
+### Text selection
+
+- Text can be selected while the screen is still being read: the lines appear at once,
+  and the one under the finger is read before the others.
+- Hold a text to select a word and move to add more. The ends of the selection grow by
+  words and go back letter by letter, with a magnifier, as in every Android text field.
+- Highlight a text with a straight stroke, or circle it. A circle around something else
+  is still an image, and one button turns one kind of selection into the other.
+- Another tap on the selection takes the line, then the whole text around it.
+- The place of each letter comes from the empty columns between the words and from the
+  usual width of the letters. Columns and cards side by side no longer mix.
+- What is read in the image is corrected with the text given by the app. This also
+  makes the alphabets that the models cannot read selectable and translatable.
+
+### Scroll and translate
+
+- The translation can stay on while the app is used. The touches go to the app, the
+  texts move with the page, and only the new ones are translated.
+- It uses only what an assistant already has: no accessibility service, no screen
+  recording and no new permission. Android shows its usual flash on the border of the
+  screen each time that a picture is taken, so they are as few as possible.
+- It stops with its button or with the lock screen. It never reads its own texts, a
+  video on the page does not restart it, and apps that hide their screen are left alone.
+- The text recognition starts again only for a new page, and ends after a minute in
+  which nothing is read.
+- A selected text can be translated alone, in its own panel.
+- Sentences already translated are remembered until the overlay closes, in memory only.
+- Fixed: changing the languages during a translation unloaded the models each time.
+
+### Screens that cannot be seen
+
+- The overlay no longer covers a protected app with a black image. It says that the app
+  hides its screen, that the access is turned off, or that Android gave nothing, and
+  opens the right settings when there is something to do.
+- Without an image, the text given by the app can still be selected and translated.
+
+### Images
+
+- The selected area can also be copied and shared, not only saved. The image is given
+  from memory to the app chosen by the user, and forgotten after ten minutes.
+
+### Look and speed
+
+- The actions of a selection are next to it. Those of the whole screen are in a floating
+  toolbar at the bottom.
+- Moving a finger no longer composes the interface again, and the stroke is drawn with
+  about half of the layers.
+- New home page with the gestures and the real state of the translation, transitions
+  between the pages, collapsing titles and icons from the Material Symbols.
+- No white flash when the app starts with the dark theme.
+
+### Dependencies
+
+- No new library. ONNX Runtime stays at 1.28.0: since 1.29 it contains a telemetry
+  client for Android, which the manifest now keeps out of the app in any case.
+- Tests check the permissions, the image provider and the telemetry of the libraries.

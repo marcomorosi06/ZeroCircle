@@ -14,16 +14,20 @@ internal object AssistTextReader {
     private const val MAX_DEPTH = 100
     private const val MAX_NODES = 5_000
     private const val MAX_TEXT_LENGTH = 20_000
+    private const val MAX_LINES = 2_000
 
-    fun read(structure: AssistStructure): List<TextBlock> {
+    fun read(structure: AssistStructure): AppText {
         val blocks = mutableListOf<TextBlock>()
         val budget = Budget(MAX_NODES)
+        var isProtected = false
         for (index in 0 until structure.windowNodeCount) {
             val window = structure.getWindowNodeAt(index)
             val root = window.rootViewNode ?: continue
+            // Android blocks the whole window when the app asked to keep it secret.
+            if (root.isAssistBlocked) isProtected = true
             visit(root, window.left, window.top, 0, budget, blocks)
         }
-        return blocks
+        return AppText(blocks, isProtected)
     }
 
     private class Budget(var nodes: Int)
@@ -50,7 +54,8 @@ internal object AssistTextReader {
                 right = (left + node.width).toFloat(),
                 bottom = (top + node.height).toFloat()
             )
-            blocks += TextBlock(text.take(MAX_TEXT_LENGTH).toString(), box)
+            val lines = node.textLineCharOffsets?.take(MAX_LINES).orEmpty()
+            blocks += TextBlock(text.take(MAX_TEXT_LENGTH).toString(), box, lines)
         }
         for (index in 0 until node.childCount) {
             val child = node.getChildAt(index) ?: continue

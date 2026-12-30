@@ -6,7 +6,10 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import com.cuscus.zerocircle.assist.Box
+import com.cuscus.zerocircle.assist.Edges
 import com.cuscus.zerocircle.assist.Word
+import com.cuscus.zerocircle.live.LiveText
+import kotlin.math.abs
 
 /** A translation ready to be drawn in the place of a paragraph, with the same look. */
 internal class PaintedText(
@@ -15,12 +18,31 @@ internal class PaintedText(
     private val left: Float,
     private val top: Float,
     private val patch: Box
-) {
+) : LiveText<PaintedText> {
+    private val patchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = paragraph.colors.background }
+
+    override val place: Box get() = paragraph.box
+    override val cover: Box get() = patch
+
     /** Hides the original text. */
     fun drawPatch(canvas: Canvas) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = paragraph.colors.background }
         val radius = minOf(paragraph.textSize * 0.3f, patch.height / 2f)
-        canvas.drawRoundRect(patch.left, patch.top, patch.right, patch.bottom, radius, radius, paint)
+        canvas.drawRoundRect(patch.left, patch.top, patch.right, patch.bottom, radius, radius, patchPaint)
+    }
+
+    override fun movedBy(dy: Float) = PaintedText(
+        paragraph = paragraph.movedBy(dy),
+        layout = layout,
+        left = left,
+        top = top + dy,
+        patch = patch.movedBy(0f, dy)
+    )
+
+    override fun looksLike(other: PaintedText): Boolean {
+        val limit = paragraph.textSize * 0.2f
+        return layout.text.toString() == other.layout.text.toString() &&
+            abs(left - other.left) < limit && abs(top - other.top) < limit &&
+            abs(paragraph.textSize - other.paragraph.textSize) < limit
     }
 
     fun drawText(canvas: Canvas) {
@@ -49,7 +71,14 @@ internal class PaintedText(
                 right = left + maxOf(from, to),
                 bottom = top + layout.getLineBottom(line)
             )
-            Word(match.value, box, firstLine + line)
+            val edges = FloatArray(match.value.length + 1) { offset ->
+                when (offset) {
+                    0 -> left + from
+                    match.value.length -> left + to
+                    else -> left + layout.getPrimaryHorizontal(start + match.range.first + offset)
+                }
+            }
+            Word(match.value, box, firstLine + line, Edges(edges))
         }.toList()
     }
 

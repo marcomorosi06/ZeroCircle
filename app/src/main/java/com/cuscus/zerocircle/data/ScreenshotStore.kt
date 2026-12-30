@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.Environment
 import android.provider.MediaStore
-import com.cuscus.zerocircle.assist.PixelArea
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -21,7 +20,7 @@ internal object ScreenshotStore {
     private val timeFormat = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT)
 
     /** Blocking: call it from a background thread. Returns false when saving fails. */
-    fun save(context: Context, screen: Bitmap, area: PixelArea): Boolean {
+    fun save(context: Context, image: Bitmap): Boolean {
         val resolver = context.contentResolver
         val collection =
             MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -36,9 +35,8 @@ internal object ScreenshotStore {
         }
         val uri = runCatching { resolver.insert(collection, values) }.getOrNull() ?: return false
         return runCatching {
-            val crop = Bitmap.createBitmap(screen, area.x, area.y, area.width, area.height)
             val isWritten = resolver.openOutputStream(uri)?.use { stream ->
-                crop.compress(Bitmap.CompressFormat.PNG, QUALITY, stream)
+                image.compress(Bitmap.CompressFormat.PNG, QUALITY, stream)
             }
             if (isWritten != true) throw IOException("Image not written")
             values.clear()

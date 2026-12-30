@@ -41,7 +41,10 @@ class Haptics(private val view: View) {
         HapticFeedbackConstants.CONTEXT_CLICK
     )
 
-    /** The text selection grows or shrinks by one word. */
+    /** A text was selected by holding it, as everywhere in Android. */
+    fun hold() = perform(HapticFeedbackConstants.LONG_PRESS)
+
+    /** The text selection grows or shrinks. */
     fun step() = perform(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
 
     /** A border or the whole selection was grabbed. */

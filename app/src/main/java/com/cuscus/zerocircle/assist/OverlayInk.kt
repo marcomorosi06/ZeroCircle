@@ -15,17 +15,20 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,15 +54,16 @@ private val CROP_LINE_WIDTH = 2.dp
 private val CROP_HANDLE_WIDTH = 6.dp
 private val CROP_ARM = 26.dp
 private val TEXT_RADIUS = 6.dp
-private val TEXT_KNOB = 7.dp
 private const val TEXT_TINT = 0.32f
+private const val AREA_TINT = 0.25f
+private val HANDLE_BORDER = 2.dp
 
-/** The handles hang below the text, so the finger does not hide it. */
-internal val TEXT_KNOB_DISTANCE = 9.dp
+/** The handles hang below the text like those of Android, so the finger does not hide it. */
+internal val TEXT_HANDLE_RADIUS = 11.dp
 
 /** Thin overlapping layers look like a soft blur, at a fraction of the cost. */
-private const val HALO_LAYERS = 8
-private const val HALO_LAYER_ALPHA = 0.1f
+private const val HALO_LAYERS = 4
+private const val HALO_LAYER_ALPHA = 0.18f
 private const val GLOW_SATURATION = 2.2f
 
 /**
@@ -72,6 +76,8 @@ private const val GLOW_SATURATION = 2.2f
 internal class InkColors(scheme: ColorScheme) {
     val core: Color = lerp(scheme.primaryFixed, Color.White, 0.6f)
     val halo: Color = vivid(scheme.primaryFixedDim, scheme.onPrimaryFixedVariant)
+    val handle: Color = scheme.primaryFixedDim
+    val handleBorder: Color = scheme.onPrimaryFixedVariant
     val glow: List<Color> = listOf(
         halo,
         vivid(scheme.tertiaryFixedDim, scheme.onTertiaryFixedVariant),
@@ -248,42 +254,73 @@ internal fun DrawScope.drawCropFrame(box: ScreenBox, ink: InkColors, alpha: Floa
 }
 
 /**
- * Selected text: the words stay bright, with a handle at each end.
- *
- * @param lines one box for each line, in reading order.
+ * The lines to highlight, without the parts that two of them have in common: the areas
+ * found by the text recognition are a little bigger than the letters.
  */
-internal fun DrawScope.drawTextSelection(
-    lines: List<ScreenBox>,
-    ink: InkColors,
-    scrimAlpha: Float,
-    presence: Float
-) {
+internal fun withoutOverlaps(lines: List<ScreenBox>): List<ScreenBox> {
+    val result = lines.toMutableList()
+    for (index in 1 until result.size) {
+        val above = result[index - 1]
+        val below = result[index]
+        if (!above.touches(below) || below.top <= above.top) continue
+        val middle = (above.bottom + below.top) / 2f
+        result[index - 1] = above.copy(bottom = middle)
+        result[index] = below.copy(top = middle)
+    }
+    return result
+}
+
+/** The dark layer over the screen, with holes where the selection is. */
+internal fun DrawScope.scrimAround(holes: List<ScreenBox>, radius: Float): Path = Path().apply {
+    // Counting the borders is much faster than clipping, which has to be done at each frame.
+    fillType = PathFillType.EvenOdd
+    addRect(Rect(Offset.Zero, size))
+    for (hole in holes) addPath(roundedBox(hole, minOf(radius, hole.height / 2f, hole.width / 2f)))
+}
+
+internal fun DrawScope.textRadius(): Float = TEXT_RADIUS.toPx()
+
+/** The color over the selected text. */
+internal fun DrawScope.drawTextTint(lines: List<ScreenBox>, ink: InkColors, isText: Boolean, presence: Float) {
     val radius = TEXT_RADIUS.toPx()
-    val shape = Path().apply {
-        for (line in lines) addPath(roundedBox(line, minOf(radius, line.height / 2f, line.width / 2f)))
+    for (line in lines) {
+        drawRoundRect(
+            color = ink.halo,
+            topLeft = Offset(line.left, line.top),
+            size = Size(line.width, line.height),
+            cornerRadius = CornerRadius(radius),
+            alpha = (if (isText) TEXT_TINT else AREA_TINT) * presence
+        )
     }
-    clipPath(shape, ClipOp.Difference) { drawRect(Color.Black, alpha = scrimAlpha) }
-    drawPath(shape, ink.halo, alpha = TEXT_TINT * presence)
-    if (lines.isEmpty()) return
-    drawTextHandle(lines.first().left, lines.first(), ink, presence)
-    drawTextHandle(lines.last().right, lines.last(), ink, presence)
 }
 
-private fun DrawScope.drawTextHandle(x: Float, line: ScreenBox, ink: InkColors, presence: Float) {
-    val knob = Offset(x, line.bottom + TEXT_KNOB_DISTANCE.toPx())
-    val stem = Path().apply {
-        moveTo(x, line.top)
-        lineTo(x, knob.y)
+/**
+ * One end of the selected text: a drop that touches the letters with its corner.
+ *
+ * @param x and [y] the corner of the text that it marks.
+ */
+internal fun DrawScope.drawTextHandle(x: Float, y: Float, isStart: Boolean, ink: InkColors, presence: Float) {
+    val radius = TEXT_HANDLE_RADIUS.toPx() * presence
+    if (radius <= 0f) return
+    val round = CornerRadius(radius)
+    val left = if (isStart) x - radius * 2f else x
+    val drop = Path().apply {
+        addRoundRect(
+            RoundRect(
+                rect = Rect(left, y, left + radius * 2f, y + radius * 2f),
+                topLeft = if (isStart) round else CornerRadius.Zero,
+                topRight = if (isStart) CornerRadius.Zero else round,
+                bottomRight = round,
+                bottomLeft = round
+            )
+        )
     }
-    drawLine(stem, ink.halo, CROP_LINE_WIDTH * 2f, presence, BlendMode.SrcOver)
-    // The colored ring keeps the handle visible on white pages too.
-    drawCircle(ink.halo, TEXT_KNOB.toPx() * 1.35f * presence, knob, alpha = presence)
-    drawCircle(ink.core, TEXT_KNOB.toPx() * presence, knob, alpha = presence)
+    // The darker border keeps the handle visible on white pages too.
+    drawPath(drop, ink.handleBorder, style = Stroke(HANDLE_BORDER.toPx()), alpha = presence)
+    drawPath(drop, ink.handle, alpha = presence)
 }
 
-/** Outline of the selection, also used to keep that area bright. */
-internal fun DrawScope.cropOutline(box: ScreenBox): Path =
-    roundedBox(box, minOf(CROP_RADIUS.toPx(), box.width / 2f, box.height / 2f))
+internal fun DrawScope.cropRadius(): Float = CROP_RADIUS.toPx()
 
 private fun roundedBox(box: ScreenBox, radius: Float): Path = Path().apply {
     moveTo(box.left + radius, box.top)

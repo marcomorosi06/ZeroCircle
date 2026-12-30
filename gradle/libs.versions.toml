@@ -8,6 +8,8 @@ lifecycleRuntimeKtx = "2.11.1"
 activityCompose = "1.13.0"
 kotlin = "2.2.10"
 composeBom = "2026.12.00"
+# From 1.29 it contains a telemetry client. The manifest removes it, but read what changed
+# before updating it.
 onnxRuntime = "1.28.0"
 
 [libraries]

@@ -3,6 +3,7 @@ package com.cuscus.zerocircle.ocr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class OcrLogicTest {
     /** One step for each letter of [steps], where '_' is the blank class. */
@@ -60,7 +61,22 @@ class OcrLogicTest {
         val left = LineArea(0, 3, 100, 23)
         val below = LineArea(0, 40, 100, 60)
         assertEquals(
-            listOf(left, right, below), ScreenReader.inReadingOrder(listOf(below, right, left))
+            listOf(left, right, below), inReadingOrder(listOf(below, right, left))
         )
+    }
+
+    @Test
+    fun columnsDoNotMix() {
+        val left = (0..2).map { LineArea(0, it * 24, 300, it * 24 + 20) }
+        val right = (0..1).map { LineArea(400, it * 24 + 2, 700, it * 24 + 22) }
+        assertEquals(left + right, inReadingOrder((right + left).reversed()))
+    }
+
+    @Test
+    fun theOrderNeverChangesByItself() {
+        val areas = (0 until 40).map { LineArea(it % 3 * 340, it / 3 * 37, it % 3 * 340 + 200 + it, it / 3 * 37 + 24) }
+        val expected = inReadingOrder(areas)
+        assertEquals(areas.size, expected.size)
+        repeat(20) { seed -> assertEquals(expected, inReadingOrder(areas.shuffled(Random(seed)))) }
     }
 }

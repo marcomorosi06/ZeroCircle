@@ -1,5 +1,6 @@
 package com.cuscus.zerocircle.ui
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,19 +17,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.cuscus.zerocircle.R
 import com.cuscus.zerocircle.assist.SetupStatus
 import com.cuscus.zerocircle.data.PrivacyFacts
+import com.cuscus.zerocircle.haptics.rememberHaptics
 
 @Composable
 internal fun HomeScreen(
     status: SetupStatus,
     facts: PrivacyFacts,
+    languageCount: Int,
     onFixSetup: () -> Unit,
     onTry: () -> Unit,
+    onOpenLanguages: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     Page(
@@ -44,7 +49,8 @@ internal fun HomeScreen(
     ) { padding ->
         PageColumn(padding) {
             StatusCard(status, onFixSetup, onTry)
-            CapabilitySection(status)
+            GestureSection()
+            TranslationSection(languageCount, onOpenLanguages)
             PrivacySection(facts)
         }
     }
@@ -118,24 +124,50 @@ private class StatusContent(
     val onAction: () -> Unit
 )
 
+/** What can be done over any app. Nothing else explains it once the setup is over. */
 @Composable
-private fun CapabilitySection(status: SetupStatus) {
-    val textState = when (status) {
-        SetupStatus.READY -> R.string.capability_ready
-        SetupStatus.NOT_TRIED -> R.string.capability_not_tried
-        SetupStatus.UNSUPPORTED -> R.string.capability_unsupported
-        else -> R.string.capability_needs_setup
-    }
-    // Only features that exist can be ready. The others say so clearly.
+private fun GestureSection() {
     val rows = listOf(
-        R.string.capability_text to textState,
-        R.string.capability_image_text to textState,
-        R.string.capability_translate to R.string.capability_later,
-        R.string.capability_objects to R.string.capability_later
+        Triple(R.drawable.ic_gesture, R.string.gesture_circle, R.string.gesture_circle_text),
+        Triple(R.drawable.ic_highlight, R.string.gesture_highlight, R.string.gesture_highlight_text),
+        Triple(R.drawable.ic_touch, R.string.gesture_hold, R.string.gesture_hold_text)
     )
-    Section(stringResource(R.string.capabilities_title)) {
-        rows.forEachIndexed { index, (name, state) ->
-            FactRow(index, rows.size, stringResource(name), stringResource(state))
+    Section(stringResource(R.string.gestures_title)) {
+        rows.forEachIndexed { index, (icon, name, text) ->
+            FactRow(index, rows.size, icon, stringResource(name), stringResource(text))
+        }
+    }
+}
+
+@Composable
+private fun TranslationSection(languageCount: Int, onOpenLanguages: () -> Unit) {
+    val haptics = rememberHaptics()
+    Section(stringResource(R.string.settings_translation)) {
+        FactRow(
+            0, 3, R.drawable.ic_translate,
+            stringResource(R.string.translate_screen), stringResource(R.string.translate_screen_text)
+        )
+        FactRow(
+            1, 3, R.drawable.ic_scroll,
+            stringResource(R.string.overlay_live), stringResource(R.string.translate_live_text)
+        )
+        SegmentedListItem(
+            onClick = {
+                haptics.click()
+                onOpenLanguages()
+            },
+            shapes = ListItemDefaults.segmentedShapes(2, 3),
+            colors = sectionColors(),
+            leadingContent = { RowIcon(R.drawable.ic_save) },
+            trailingContent = { Icon(painterResource(R.drawable.ic_forward), contentDescription = null) },
+            supportingContent = {
+                Text(
+                    if (languageCount == 0) stringResource(R.string.translate_no_languages)
+                    else pluralStringResource(R.plurals.translate_languages, languageCount, languageCount)
+                )
+            }
+        ) {
+            Text(stringResource(R.string.languages_title))
         }
     }
 }
@@ -143,24 +175,30 @@ private fun CapabilitySection(status: SetupStatus) {
 @Composable
 private fun PrivacySection(facts: PrivacyFacts) {
     val rows = listOf(
-        R.string.privacy_internet to
-            if (facts.hasInternet) R.string.privacy_internet_yes else R.string.privacy_internet_no,
-        R.string.privacy_backup to
-            if (facts.allowsBackup) R.string.privacy_backup_on else R.string.privacy_backup_off,
-        R.string.privacy_screen to R.string.privacy_screen_value
+        Triple(
+            R.drawable.ic_offline, R.string.privacy_internet,
+            if (facts.hasInternet) R.string.privacy_internet_yes else R.string.privacy_internet_no
+        ),
+        Triple(
+            R.drawable.ic_backup, R.string.privacy_backup,
+            if (facts.allowsBackup) R.string.privacy_backup_on else R.string.privacy_backup_off
+        ),
+        Triple(R.drawable.ic_memory, R.string.privacy_screen, R.string.privacy_screen_value),
+        Triple(R.drawable.ic_hidden, R.string.privacy_protected, R.string.privacy_protected_value)
     )
     Section(stringResource(R.string.privacy_title)) {
-        rows.forEachIndexed { index, (name, value) ->
-            FactRow(index, rows.size, stringResource(name), stringResource(value))
+        rows.forEachIndexed { index, (icon, name, value) ->
+            FactRow(index, rows.size, icon, stringResource(name), stringResource(value))
         }
     }
 }
 
 @Composable
-private fun FactRow(index: Int, count: Int, name: String, value: String) {
+private fun FactRow(index: Int, count: Int, @DrawableRes icon: Int, name: String, value: String) {
     SegmentedListItem(
         shapes = ListItemDefaults.segmentedShapes(index, count),
         colors = sectionColors(),
+        leadingContent = { RowIcon(icon) },
         supportingContent = { Text(value) }
     ) {
         Text(name)

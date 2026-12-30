@@ -1,5 +1,6 @@
 package com.cuscus.zerocircle.ocr
 
+import com.cuscus.zerocircle.assist.Box
 import com.cuscus.zerocircle.assist.Word
 
 /** Where reading can fail. The name is shown to the user, to make reports useful. */
@@ -24,8 +25,15 @@ enum class OcrStage {
 }
 
 sealed interface OcrResult {
-    /** @param details numbers about the image and the reading, never its content. */
-    data class Done(val words: List<Word>, val details: String = "") : OcrResult
+    /**
+     * @param shapes where the words of each line seem to be, even when they were not read.
+     * @param details numbers about the image and the reading, never its content.
+     */
+    data class Done(
+        val words: List<Word>,
+        val shapes: List<List<Box>>,
+        val details: String = ""
+    ) : OcrResult
 
     /**
      * @param detail type of the error. It never contains text from the screen.
